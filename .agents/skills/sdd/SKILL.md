@@ -31,12 +31,12 @@ Esta habilidad guía el proceso formal de desarrollo de características en **Bu
    Fase 5: Validación RF por RF (Reviewer) ──► VEREDICTO: APROBADO
         │
         ▼
-   Fase 6: Cierre, Memoria y Push a GitHub (Coordinator)
-        │     - Actualizar MEMORY.md
+   Fase 6: Cierre, Memoria y PR en GitHub (Coordinator)
+        │     - Actualizar MEMORY.md en rama feat/NNN-nombre
         │     - Git commit (convención feat/fix)
-        │     - git push origin main
+        │     - git push -u origin feat/NNN-nombre + abrir PR a main
         ▼
-   [Entrega Finalizada en GitHub]
+   [Pull Request Listo para Revisión en GitHub]
 ```
 
 ---

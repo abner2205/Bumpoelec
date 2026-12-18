@@ -74,4 +74,4 @@ Este documento establece los principios técnicos, arquitectónicos y de alcance
   - Backend: `cargo check --manifest-path backend/Cargo.toml --all-targets` y `cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings`.
   - Móvil: `flutter analyze` y `flutter build apk --debug` dentro de `mobile/`.
 - **Pruebas Automatizadas**: Toda regla de negocio y flujo crítico debe estar cubierto por pruebas ejecutables con `cargo test --manifest-path backend/Cargo.toml` y/o `flutter test` en `mobile/`.
-- **Integración Continua con GitHub**: Todo cambio aprobado por el Reviewer y el usuario debe consolidarse con un commit semántico (`feat`, `fix`, `docs`, `refactor`, `chore`) y sincronizarse con GitHub (`git push origin main`).
+- **Integración Continua con GitHub (Ramas + PR)**: Ningún cambio se sube directo a `main`. Todo cambio aprobado por el Reviewer y el usuario debe consolidarse en su rama (`feat/NNN-nombre` o `fix/descripcion`) con un commit semántico (`feat`, `fix`, `docs`, `refactor`, `chore`), subirse con `git push -u origin <rama>` e integrarse a `main` mediante **Pull Request**.

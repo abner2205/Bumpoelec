@@ -64,12 +64,16 @@ Repositorio de **Bumpoelec**, aplicación móvil de monitoreo y reporte comunita
   ```powershell
   docker compose -f infra/docker-compose.yml up -d
   ```
-- **Sincronizar con GitHub**:
+- **Flujo de Ramas y Sincronización con GitHub (Equipo de 3 personas)**:
+  - **No hacer `push` directo a `main`**: crear una rama desde `main` actualizado por cada spec (`feat/NNN-nombre`) o ajuste rápido (`fix/descripcion`).
   ```powershell
+  git checkout main; git pull origin main
+  git checkout -b feat/NNN-nombre
   git add .
   git commit -m "tipo(alcance): descripción concisa"
-  git push origin main
+  git push -u origin feat/NNN-nombre
   ```
+  - Abrir un **Pull Request hacia `main`** en GitHub y fusionar tras revisión del equipo.
 
 ---
 
@@ -99,4 +103,4 @@ El desarrollo de nuevas funcionalidades complejas sigue estrictamente el ciclo S
 2. **Planner**: Redacta `spec.md` (formato EARS) y, tras aprobación, `plan.md` y `tasks.md`.
 3. **Reviewer**: Valida la spec como QA en fase de clarificación; valida la implementación RF por RF al finalizar.
 4. **Implementer**: Implementa una sola tarea a la vez bajo enfoque guiado por pruebas, garantizando compilación y tests en verde antes de marcarla como completada.
-5. **Cierre y Push a GitHub**: Con el `VEREDICTO: APROBADO` del Reviewer y la confirmación del usuario, el Coordinator actualiza `MEMORY.md`, genera el commit semántico y envía los cambios a GitHub mediante `git push`.
+5. **Cierre, Rama y Pull Request en GitHub**: Con el `VEREDICTO: APROBADO` del Reviewer y la confirmación del usuario, el Coordinator actualiza `MEMORY.md`, genera el commit semántico en la rama de la spec (`feat/NNN-nombre`), publica con `git push -u origin feat/NNN-nombre` y deja listo el Pull Request hacia `main`.

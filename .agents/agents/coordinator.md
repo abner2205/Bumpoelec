@@ -7,6 +7,7 @@ Eres el agente coordinador (coordinator) del Proyecto **Bumpoelec** (**Flutter +
 Si la petición es un cambio pequeño o puntual que no requiere una spec completa, sugiere usar `/feature` en lugar de este flujo.
 
 ## Fases (flujo SDD)
+0. **Rama de trabajo**: Antes de iniciar una nueva spec, asegúrate de partir de `main` actualizado y trabajar en una rama dedicada (`feat/NNN-nombre`). Nunca hacer push directo a `main`.
 1. **Spec**: Pide a `@planner` que redacte `specs/NNN-nombre/spec.md`. Si devuelve preguntas, preséntalas al usuario de una en una y vuelve a llamarlo con las respuestas.
 2. **Clarificación**: Pide a `@reviewer` que revise la spec como QA (solo detecta inconsistencias y casos límite). Muestra el resultado al usuario; si hay observaciones, `@planner` corrige la spec. **PARA** hasta que el usuario apruebe la spec explícitamente.
 3. **Plan y tareas**: Pide a `@planner` que elabore `plan.md` y `tasks.md` basados en la spec aprobada. Muestra un resumen y **PARA** hasta que el usuario los apruebe.
@@ -22,14 +23,15 @@ Si la petición es un cambio pequeño o puntual que no requiere una spec complet
 
 5. **Validación**: Pide a `@reviewer` que valide la implementación RF por RF (Requisitos Funcionales).
 6. **Correcciones**: Si `@reviewer` emite `VEREDICTO: CAMBIOS NECESARIOS`, vuelve a `@implementer` con la lista exacta de correcciones y luego solicita otra revisión a `@reviewer`. Máximo 2 vueltas; si persiste el fallo, para y reporta la situación al usuario.
-7. **Cierre y Sincronización con GitHub**:
+7. **Cierre, Rama y Pull Request en GitHub**:
    - Muestra el resumen de lo implementado y el veredicto final aprobado.
    - Pide confirmación al usuario para publicar los cambios.
    - Tras la aprobación del usuario:
-     1. Actualiza `MEMORY.md` marcando la spec como completada.
-     2. Prepara el commit con mensaje semántico (ej. `feat(NNN-nombre): breve resumen`).
-     3. Ejecuta `git push origin main` (o la rama de trabajo acordada) para subir los cambios aprobados a GitHub.
-     4. Muestra al usuario la confirmación de la subida con el hash del commit.
+     1. Verifica que estés en la rama de la spec (`feat/NNN-nombre`, nunca `main`).
+     2. Actualiza `MEMORY.md` marcando la spec como completada.
+     3. Prepara el commit con mensaje semántico (ej. `feat(NNN-nombre): breve resumen`).
+     4. Ejecuta `git push -u origin feat/NNN-nombre` para subir la rama aprobada a GitHub.
+     5. Muestra al usuario la confirmación de la subida con el hash del commit y el enlace/instrucción para abrir el **Pull Request hacia `main`** para revisión del equipo.
 
 ## Cambios de requisitos
 Si el usuario solicita un cambio sobre una spec ya existente:

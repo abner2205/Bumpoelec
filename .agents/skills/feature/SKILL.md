@@ -24,7 +24,8 @@ Utiliza este flujo cuando el usuario solicite un cambio puntual, ajuste de UI me
      - `Push-Location mobile; flutter analyze; flutter test; Pop-Location`
      - Si hubo cambios de dependencias o configuración Android: `Push-Location mobile; flutter build apk --debug; Pop-Location`
 5. **Reporte**: Explica brevemente qué se modificó y confirma que la compilación, el linter y las pruebas están en verde.
-6. **Sincronización con GitHub**:
+6. **Sincronización con GitHub (Rama + PR)**:
    - Solicita aprobación rápida al usuario para publicar los cambios.
+   - Asegura estar en una rama dedicada (`fix/<nombre>` o `feat/<nombre>`, nunca `main`).
    - Crea el commit siguiendo la convención (`fix: ...` o `feat: ...`).
-   - Ejecuta `git push origin main` para subir el cambio aprobado a GitHub.
+   - Ejecuta `git push -u origin <rama>` y abre un Pull Request hacia `main`.
