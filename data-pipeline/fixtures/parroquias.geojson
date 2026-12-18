@@ -1,0 +1,153 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE010110",
+        "municipio_pcode": "VE0101",
+        "estado_pcode": "VE01",
+        "nombre": "El Recreo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.91, 10.48],
+            [-66.86, 10.48],
+            [-66.86, 10.52],
+            [-66.91, 10.52],
+            [-66.91, 10.48]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE150501",
+        "municipio_pcode": "VE1505",
+        "estado_pcode": "VE15",
+        "nombre": "Chacao"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.86, 10.47],
+            [-66.82, 10.47],
+            [-66.82, 10.52],
+            [-66.86, 10.52],
+            [-66.86, 10.47]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE151904",
+        "municipio_pcode": "VE1519",
+        "estado_pcode": "VE15",
+        "nombre": "Petare"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.82, 10.46],
+            [-66.74, 10.46],
+            [-66.74, 10.52],
+            [-66.82, 10.52],
+            [-66.82, 10.46]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE230106",
+        "municipio_pcode": "VE2301",
+        "estado_pcode": "VE23",
+        "nombre": "Maiquetía"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.98, 10.58],
+            [-66.9, 10.58],
+            [-66.9, 10.62],
+            [-66.98, 10.62],
+            [-66.98, 10.58]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE240101",
+        "municipio_pcode": "VE2401",
+        "estado_pcode": "VE24",
+        "nombre": "Archipiélago Los Roques"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-66.74, 11.84],
+              [-66.64, 11.84],
+              [-66.64, 11.95],
+              [-66.74, 11.95],
+              [-66.74, 11.84]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE151902",
+        "municipio_pcode": "VE1519",
+        "estado_pcode": "VE15",
+        "nombre": "Leoncio Martínez"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.82, 10.44],
+            [-66.78, 10.46],
+            [-66.78, 10.44],
+            [-66.82, 10.46],
+            [-66.82, 10.44]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE010199",
+        "municipio_pcode": "VE0101",
+        "estado_pcode": "VE01",
+        "nombre": "Parroquia Degenerada"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.95, 10.46],
+            [-66.95, 10.46],
+            [-66.95, 10.46],
+            [-66.95, 10.46]
+          ]
+        ]
+      }
+    }
+  ]
+}

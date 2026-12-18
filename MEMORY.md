@@ -6,11 +6,11 @@ Este documento almacena el estado persistente, decisiones técnicas y el histori
 
 ## 1. Estado Actual del Sistema
 
-- **Versión / Stack**: Monorepo en fase de inicialización — Móvil en **Flutter (Dart) + MapLibre Native** (Android / Google Play Store) y Backend en **Rust (`Axum` + `Tokio` + `SQLx` + `h3o`) + PostgreSQL/PostGIS**.
-- **Estado de Compilación y Pruebas**: Estructura SDD configurada y adaptada al stack; pendiente inicializar los paquetes `backend/` (Cargo), `mobile/` (Flutter) e `infra/` (PostGIS) en las primeras specs.
-- **Entorno Local Detectado**: `node`, `npm`, `npx`, `java`, `git` y `adb` disponibles en PATH; pendiente instalar en la estación de trabajo `rustup` (`rustc`/`cargo`), `Flutter SDK` y `Docker` (o PostgreSQL/PostGIS local).
-- **Persistencia / Datos**: PostgreSQL + PostGIS con modelo híbrido de delimitación territorial (Uber H3 Res 8/7 + HDX/OCHA COD-AB Venezuela + sectores OSM Geofabrik + capa referencial OpenInfraMap `power=*`).
-- **Servicios / Interfaces**: API REST geoespacial en Rust + App móvil Flutter con mapa vectorial (OpenFreeMap / Protomaps `.pmtiles`), reportes de caída/restablecimiento con TTL automático (12 h por defecto), 1 AdMob App Open Ad al inicio y compra única `remove_ads` (Google Play Billing).
+- **Versión / Stack**: Monorepo operativo — Backend en **Rust (`Axum` + `Tokio` + `SQLx` + `h3o` + `moka`) + PostgreSQL/PostGIS** y base estructural móvil en **Flutter (Dart) + MapLibre Native** (Android / Google Play Store).
+- **Estado de Compilación y Pruebas**: Spec `001-nucleo-backend-geoespacial` **Completada** (`T1` a `T10`, `VEREDICTO: APROBADO` por el Reviewer — 17/17 RF conformes). Backend (`cargo fmt --check`, `cargo check --all-targets`, `cargo clippy --all-targets -- -D warnings`, `cargo test`: **111/111** en verde), base móvil (`flutter analyze`, `flutter test` **1/1**, `flutter build apk --debug`) e imagen multi-stage (`docker build -f infra/Dockerfile`) verificados con cero warnings.
+- **Entorno Local Detectado**: `rustc`/`cargo` (`1.100.1`), `Flutter SDK` (`3.50.3` + Android SDK), `Docker` con contenedor `bumpoelec-postgis` (`postgis/postgis:16-3.4-alpine` en `localhost:5432`), `node`, `npm`, `npx`, `java`, `git` y `adb` disponibles.
+- **Persistencia / Datos**: PostgreSQL 16 + PostGIS 3.4 (`0001_initial_schema.sql` con `postgis`, `pg_trgm`, `unaccent`), ingesta idempotente (`ingest_territories`) sobre HDX/OCHA Venezuela, sectores OSM, capa referencial OpenInfraMap (`power=*`) y fixtures locales reproducibles en `data-pipeline/fixtures/`.
+- **Servicios / Interfaces**: API REST geoespacial documentada fielmente en `backend/openapi.yaml` (`/health`, `/api/v1/reports/outage`, `/api/v1/reports/restoration`, `/api/v1/map/state`, `/api/v1/map/infrastructure`, `/api/v1/territories/*`, `/api/v1/sectors/search`), consenso sensible (45 min), TTL de 12 h con consistencia inmediata on-read/on-write + worker Tokio, cooldown 30 min (`409`), rate limit CGNAT (`429`), caché `moka` + `ETag` y privacidad por diseño (`HmacDeviceHasher` + `PrivacyTraceLayer`).
 
 ---
 
@@ -30,12 +30,12 @@ Este documento almacena el estado persistente, decisiones técnicas y el histori
 
 | ID | Nombre | Estado | Resumen |
 | :--- | :--- | :--- | :--- |
-| - | *(Sin specs activas aún)* | - | El proyecto está listo para iniciar su primera spec (ej. `001-bootstrap-y-datos-geoespaciales` o `001-dominio-reportes-y-ttl`) con `/sdd` o `@coordinator`. |
+| `001` | `001-nucleo-backend-geoespacial` | Completada | Implementación y validación RF por RF (`RF-01`–`RF-17`, `VEREDICTO: APROBADO`): base del monorepo, PostGIS + ingesta idempotente, motor de consenso/TTL/cooldown, rate limit CGNAT, `/map/state` (5 niveles + `ETag`), OpenInfraMap desacoplado, búsqueda `pg_trgm`/`unaccent`, privacidad por diseño, `openapi.yaml` sincronizado, `Dockerfile` multi-stage verificado y 111/111 tests Rust + 1/1 Flutter en verde. |
 
 ---
 
 ## 4. Deuda Técnica y Pendientes Inmediatos
 
-1. **Preparar toolchain local**: Instalar `rustup` (`rustc`/`cargo`), `Flutter SDK` (con Android SDK) y `Docker Desktop` (o PostgreSQL + PostGIS local) para poder ejecutar los comandos de compilación y prueba del monorepo.
-2. **Primera Spec SDD (`001-*`)**: Definir la spec inicial para el bootstrap del monorepo (`backend/`, `mobile/`, `infra/`) y el pipeline de carga de límites de Venezuela (HDX/OCHA + OSM + OpenInfraMap) junto con el modelo de dominio de reportes y TTL de 12 horas.
-3. **Cuenta y cumplimiento Google Play / AdMob**: Verificar país/cuenta bancaria compatible para *payouts* de Google Play Console y configurar IDs de prueba de AdMob y SKU `remove_ads` antes de la fase de monetización.
+1. **Pull Request y fusión de Spec `001`**: Revisar y fusionar el PR de `feat/001-nucleo-backend-geoespacial` hacia `main` con el equipo.
+2. **Ingesta de datasets productivos reales**: Descargar y cargar los datasets completos de Venezuela (HDX/OCHA COD-AB 25 Estados / 336 Municipios / 1.135 Parroquias, Geofabrik OSM sectores y OpenInfraMap `power=*`) usando `data-pipeline/README.md` y `ingest_territories`.
+3. **Specs Móviles y Monetización (`002+`)**: Implementar mapa vectorial `MapLibre`, flujo de reportes + cola offline, búsqueda jerárquica/difusa en Flutter, AdMob App Open Ad único al inicio y compra `remove_ads` de Google Play Billing (verificando país/cuenta bancaria compatible para *payouts* de Google Play Console).
