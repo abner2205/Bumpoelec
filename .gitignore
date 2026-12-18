@@ -1,0 +1,84 @@
+# ==============================================================================
+# Bumpoelec — .gitignore (Rust + Flutter/Android + PostGIS + Data Pipeline)
+# ==============================================================================
+
+# Secretos y variables de entorno (NUNCA subir a Git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+key.properties
+google-services.json
+service-account*.json
+
+# Rust (backend/)
+**/target/
+**/*.rs.bk
+*.pdb
+
+# Flutter / Dart (mobile/)
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/.pub-cache/
+mobile/.pub/
+mobile/build/
+mobile/coverage/
+mobile/android/.gradle/
+mobile/android/captures/
+mobile/android/gradlew
+mobile/android/gradlew.bat
+mobile/android/local.properties
+mobile/android/**/GeneratedPluginRegistrant.java
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+mobile/ios/Flutter/App.framework
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/ephemeral/
+mobile/ios/Flutter/app.flx
+mobile/ios/Flutter/app.zip
+mobile/ios/Flutter/flutter_assets/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+
+# Datasets geoespaciales crudos y artefactos pesados (data-pipeline/)
+data-pipeline/raw/
+data-pipeline/output/
+*.osm.pbf
+*.pmtiles
+*.mbtiles
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+
+# Infraestructura / volúmenes locales
+infra/pgdata/
+*.sql.dump
+*.sqlite
+*.db
+
+# Logs y temporales
+*.log
+tmp/
+temp/
+
+# Sistemas operativos e IDEs
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
