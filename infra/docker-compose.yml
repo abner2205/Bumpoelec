@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: bumpoelec-postgis
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bumpoelec}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bumpoelec_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-bumpoelec}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bumpoelec} -d ${POSTGRES_DB:-bumpoelec}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:

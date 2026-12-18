@@ -1,0 +1,153 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10001",
+        "nombre": "Altamira",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.849, 10.496]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10002",
+        "nombre": "Chacaíto",
+        "tipo_lugar": "quarter"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.865, 10.491]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10003",
+        "nombre": "Sabana Grande",
+        "tipo_lugar": "suburb"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.879, 10.494]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10004",
+        "nombre": "Los Palos Grandes",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.842, 10.499]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10005",
+        "nombre": "Gran Roque",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.678, 11.945]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10006",
+        "nombre": "Playa Maiquetía",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.94, 10.625]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/20001",
+        "nombre": "La Castellana",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.856, 10.498],
+            [-66.846, 10.498],
+            [-66.846, 10.508],
+            [-66.856, 10.508],
+            [-66.856, 10.498]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/20002",
+        "nombre": "Palo Verde",
+        "tipo_lugar": "suburb"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.805, 10.475],
+            [-66.785, 10.475],
+            [-66.785, 10.495],
+            [-66.805, 10.495],
+            [-66.805, 10.475]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10098",
+        "nombre": "   ",
+        "tipo_lugar": "neighbourhood"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.85, 10.495]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10099",
+        "nombre": null,
+        "tipo_lugar": "suburb"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.88, 10.495]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/10097",
+        "nombre": "Bogotá Centro",
+        "tipo_lugar": "suburb"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-74.072, 4.711]
+      }
+    }
+  ]
+}

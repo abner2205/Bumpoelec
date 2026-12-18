@@ -1,0 +1,87 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE01",
+        "nombre": "Distrito Capital"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-67.0, 10.44],
+              [-66.86, 10.44],
+              [-66.86, 10.54],
+              [-67.0, 10.54],
+              [-67.0, 10.44]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE15",
+        "nombre": "Miranda"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-66.86, 10.44],
+              [-66.7, 10.44],
+              [-66.7, 10.54],
+              [-66.86, 10.54],
+              [-66.86, 10.44]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE23",
+        "nombre": "La Guaira"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-67.0, 10.56],
+            [-66.75, 10.56],
+            [-66.75, 10.62],
+            [-67.0, 10.62],
+            [-67.0, 10.56]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE24",
+        "nombre": "Dependencias Federales"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-66.76, 11.82],
+              [-66.62, 11.82],
+              [-66.62, 11.96],
+              [-66.76, 11.96],
+              [-66.76, 11.82]
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

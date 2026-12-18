@@ -1,0 +1,1089 @@
+openapi: 3.1.0
+info:
+  title: Bumpoelec Geospatial API
+  version: 0.1.0
+  description: >
+    API REST geoespacial para reporte comunitario y monitoreo de fallas eléctricas
+    en Venezuela sobre celdas Uber H3 (Resolución 8 y 7) y límites oficiales HDX/OCHA.
+    Diseñada para privacidad por diseño (sin exposición de GPS exacto ni device_id crudo)
+    y eficiencia en conectividad degradada.
+servers:
+  - url: http://localhost:8080
+    description: Servidor local de desarrollo
+tags:
+  - name: Health
+    description: Verificación operativa del servicio y PostGIS
+  - name: Reports
+    description: Recepción de reportes ciudadanos de caída y restablecimiento
+  - name: Map
+    description: Estado agregado del mapa eléctrico e infraestructura referencial
+  - name: Territories
+    description: Navegación jerárquica de la división político-territorial y sectores
+  - name: Sectors
+    description: Búsqueda difusa de sectores y territorios con estado eléctrico derivado
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Verifica disponibilidad del servidor y conectividad con PostgreSQL/PostGIS
+      operationId: getHealth
+      responses:
+        "200":
+          description: Servicio y base de datos operativos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Base de datos geoespacial no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/reports/outage:
+    post:
+      tags: [Reports]
+      summary: Registra un reporte ciudadano de caída eléctrica
+      operationId: submitOutageReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutageReportRequest"
+      responses:
+        "200":
+          description: Reporte procesado y estado resultante de la celda H3 Res 8
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutageReportResponse"
+        "400":
+          description: Error de validación geográfica, temporal o de dominio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Referencia manual `sector_id` o `parroquia_id` no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Cooldown activo de 30 minutos para el mismo dispositivo, celda y tipo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CooldownErrorResponse"
+        "429":
+          description: Límite global de tasa excedido por dispositivo o IP
+          headers:
+            Retry-After:
+              description: Segundos sugeridos antes de reintentar
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorResponse"
+
+  /api/v1/reports/restoration:
+    post:
+      tags: [Reports]
+      summary: Registra un reporte comunitario de restablecimiento eléctrico
+      description: La hora efectiva del restablecimiento es asignada exclusivamente por el servidor.
+      operationId: submitRestorationReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestorationReportRequest"
+      responses:
+        "200":
+          description: Reporte de restablecimiento procesado y estado resultante de la celda
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestorationReportResponse"
+        "400":
+          description: Error de validación geográfica o de ubicación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Referencia manual `sector_id` o `parroquia_id` no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Cooldown activo de 30 minutos para el mismo dispositivo, celda y tipo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CooldownErrorResponse"
+        "429":
+          description: Límite global de tasa excedido por dispositivo o IP
+          headers:
+            Retry-After:
+              description: Segundos sugeridos antes de reintentar
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorResponse"
+
+  /api/v1/map/state:
+    get:
+      tags: [Map]
+      summary: Consulta el estado eléctrico agregado del mapa por nivel y bounding box
+      operationId: getMapState
+      parameters:
+        - name: level
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/MapLevel"
+        - name: bbox
+          in: query
+          required: false
+          description: >
+            Rectángulo WGS84 en formato `min_lng,min_lat,max_lng,max_lat`.
+            Opcional para niveles administrativos (`estado`, `municipio`, `parroquia`);
+            obligatorio y acotado por área máxima para `h3_res7` y `h3_res8`.
+          schema:
+            type: string
+            example: "-66.98,10.42,-66.80,10.55"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Estado eléctrico compacto para el nivel solicitado
+          headers:
+            ETag:
+              description: Etiqueta de versión para caché condicional
+              schema:
+                type: string
+            Cache-Control:
+              description: Política de caché corta para baja conectividad
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapStateResponse"
+        "304":
+          description: Sin cambios respecto al ETag enviado en If-None-Match
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        "400":
+          description: Nivel desconocido, bounding box inválido o área superior al máximo permitido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/map/infrastructure:
+    get:
+      tags: [Map]
+      summary: Consulta la capa referencial desacoplada de infraestructura eléctrica (OpenInfraMap)
+      operationId: getMapInfrastructure
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          description: Rectángulo WGS84 en formato `min_lng,min_lat,max_lng,max_lat`
+          schema:
+            type: string
+            example: "-66.98,10.42,-66.80,10.55"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Subestaciones y líneas eléctricas que intersectan el rectángulo
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InfrastructureResponse"
+        "304":
+          description: Sin cambios respecto al ETag enviado en If-None-Match
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        "400":
+          description: Bounding box inválido o área superior al límite permitido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Capa referencial de infraestructura temporalmente no disponible (aislada de reportes y /map/state)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/territories/estados:
+    get:
+      tags: [Territories]
+      summary: Lista los estados oficiales de Venezuela con su estado eléctrico agregado
+      operationId: listEstados
+      responses:
+        "200":
+          description: Catálogo de estados ordenado alfabéticamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoListResponse"
+
+  /api/v1/territories/estados/{estado_id}/municipios:
+    get:
+      tags: [Territories]
+      summary: Lista los municipios pertenecientes a un estado
+      operationId: listMunicipiosByEstado
+      parameters:
+        - name: estado_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: Catálogo de municipios del estado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MunicipioListResponse"
+        "400":
+          description: Identificador territorial inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Estado no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/territories/municipios/{municipio_id}/parroquias:
+    get:
+      tags: [Territories]
+      summary: Lista las parroquias pertenecientes a un municipio
+      operationId: listParroquiasByMunicipio
+      parameters:
+        - name: municipio_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: Catálogo de parroquias del municipio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParroquiaListResponse"
+        "400":
+          description: Identificador territorial inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Municipio no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/territories/parroquias/{parroquia_id}/sectores:
+    get:
+      tags: [Territories]
+      summary: Lista los sectores/urbanizaciones OSM dentro de una parroquia
+      operationId: listSectoresByParroquia
+      parameters:
+        - name: parroquia_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: Catálogo de sectores de la parroquia con ubicación de referencia y estado derivado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectorListResponse"
+        "400":
+          description: Identificador territorial inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Parroquia no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/sectors/search:
+    get:
+      tags: [Sectors]
+      summary: Búsqueda difusa paginada de sectores y territorios con estado eléctrico derivado
+      description: >
+        Consultas vacías o menores a 2 caracteres tras eliminar espacios extremos
+        retornan lista paginada vacía sin error ni escaneo de base de datos.
+      operationId: searchSectors
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            default: ""
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Resultados paginados ordenados por relevancia
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectorSearchResponse"
+        "400":
+          description: Parámetros de paginación inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, db]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: string
+          enum: [ok, error]
+
+    CellStatus:
+      type: string
+      enum: [sin_datos, con_luz, sin_luz_probable, sin_luz_confirmado]
+
+    ResolutionOrigin:
+      type: string
+      enum: [comunitario, ttl_automatico]
+
+    LocationOrigin:
+      type: string
+      enum: [gps, manual]
+
+    FranjaHabitualInput:
+      type: string
+      enum: [manana, mañana, tarde, noche, irregular]
+
+    FranjaHabitualCanonical:
+      type: string
+      enum: [manana, tarde, noche, irregular]
+
+    MapLevel:
+      type: string
+      enum: [estado, municipio, parroquia, h3_res7, h3_res8]
+
+    SearchResultLevel:
+      type: string
+      enum: [sector, parroquia, municipio, estado]
+
+    InfrastructureKind:
+      type: string
+      enum: [substation, line]
+
+    AggregatedCounts:
+      type: object
+      required: [sin_luz_confirmado, sin_luz_probable, con_luz, celdas_con_datos]
+      properties:
+        sin_luz_confirmado:
+          type: integer
+          minimum: 0
+        sin_luz_probable:
+          type: integer
+          minimum: 0
+        con_luz:
+          type: integer
+          minimum: 0
+        celdas_con_datos:
+          type: integer
+          minimum: 0
+
+    OutageReportRequest:
+      type: object
+      required: [device_id, origen]
+      properties:
+        device_id:
+          type: string
+          minLength: 16
+          maxLength: 128
+          description: Identificador anónimo ASCII imprimible del dispositivo
+        origen:
+          $ref: "#/components/schemas/LocationOrigin"
+        lat:
+          type: ["number", "null"]
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: ["number", "null"]
+          format: double
+          minimum: -180
+          maximum: 180
+        h3_index:
+          type: ["string", "null"]
+          description: Índice hexagonal H3 de resolución 8 (solo cuando origen == manual)
+        sector_id:
+          type: ["integer", "null"]
+          format: int64
+          description: Identificador del sector OSM (solo cuando origen == manual)
+        parroquia_id:
+          type: ["integer", "null"]
+          format: int64
+          description: Identificador de la parroquia oficial (solo cuando origen == manual)
+        hora_declarada:
+          type: ["string", "null"]
+          format: date-time
+          description: Marca ISO-8601 con zona horaria explícita (Z o ±HH:MM)
+        franja_habitual:
+          oneOf:
+            - $ref: "#/components/schemas/FranjaHabitualInput"
+            - type: "null"
+        tiempo_estimado_horas:
+          type: ["number", "null"]
+          format: double
+          minimum: 1.0
+          maximum: 24.0
+
+    OutageReportResponse:
+      type: object
+      required: [h3_index, h3_res7, estado, solo_historico, ultima_actualizacion]
+      properties:
+        h3_index:
+          type: string
+        h3_res7:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        origen_resolucion:
+          $ref: "#/components/schemas/ResolutionOrigin"
+        solo_historico:
+          type: boolean
+        expiracion_ttl:
+          type: string
+          format: date-time
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    RestorationReportRequest:
+      type: object
+      required: [device_id, origen]
+      properties:
+        device_id:
+          type: string
+          minLength: 16
+          maxLength: 128
+        origen:
+          $ref: "#/components/schemas/LocationOrigin"
+        lat:
+          type: ["number", "null"]
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: ["number", "null"]
+          format: double
+          minimum: -180
+          maximum: 180
+        h3_index:
+          type: ["string", "null"]
+        sector_id:
+          type: ["integer", "null"]
+          format: int64
+        parroquia_id:
+          type: ["integer", "null"]
+          format: int64
+
+    RestorationReportResponse:
+      type: object
+      required: [h3_index, h3_res7, estado, ultima_actualizacion]
+      properties:
+        h3_index:
+          type: string
+        h3_res7:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        origen_resolucion:
+          $ref: "#/components/schemas/ResolutionOrigin"
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    MapStateResponse:
+      type: object
+      required: [level, generado_at, items]
+      properties:
+        level:
+          $ref: "#/components/schemas/MapLevel"
+        generado_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/MapH3Res8Item"
+              - $ref: "#/components/schemas/MapAggregatedItem"
+
+    MapH3Res8Item:
+      type: object
+      required:
+        - id
+        - h3_res7
+        - parroquia_id
+        - municipio_id
+        - estado_id
+        - estado
+        - ultima_actualizacion
+        - reportes_episodio_count
+        - tiempo_estimado_muestras
+      properties:
+        id:
+          type: string
+          description: Identificador hexadecimal de la celda Uber H3 Res 8
+        h3_res7:
+          type: string
+        parroquia_id:
+          type: integer
+          format: int64
+        municipio_id:
+          type: integer
+          format: int64
+        estado_id:
+          type: integer
+          format: int64
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        origen_resolucion:
+          $ref: "#/components/schemas/ResolutionOrigin"
+        ultima_actualizacion:
+          type: string
+          format: date-time
+        expiracion_ttl:
+          type: string
+          format: date-time
+          description: Presente únicamente cuando existe un episodio de falla activa
+        reportes_episodio_count:
+          type: integer
+          minimum: 0
+        franja_habitual_predominante:
+          $ref: "#/components/schemas/FranjaHabitualCanonical"
+        tiempo_estimado_mediana:
+          type: number
+          format: double
+        tiempo_estimado_muestras:
+          type: integer
+          minimum: 0
+
+    MapAggregatedItem:
+      type: object
+      required:
+        - id
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: string
+          description: ID numérico territorial (como texto) o índice `h3_res7`
+        pcode:
+          type: string
+          description: Código oficial HDX/OCHA (presente en niveles administrativos)
+        nombre:
+          type: string
+          description: Nombre oficial del territorio (presente en niveles administrativos)
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    InfrastructureItem:
+      type: object
+      required: [id, osm_key, tipo, geometry]
+      properties:
+        id:
+          type: integer
+          format: int64
+        osm_key:
+          type: string
+        tipo:
+          $ref: "#/components/schemas/InfrastructureKind"
+        nombre:
+          type: string
+        voltaje:
+          type: string
+        operador:
+          type: string
+        geometry:
+          type: object
+          description: Objeto GeoJSON compacto de la geometría referencial
+
+    InfrastructureResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfrastructureItem"
+
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+
+    EstadoSummary:
+      type: object
+      required:
+        - id
+        - pcode
+        - nombre
+        - centroide
+        - h3_index
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: integer
+          format: int64
+        pcode:
+          type: string
+        nombre:
+          type: string
+        centroide:
+          $ref: "#/components/schemas/GeoPoint"
+        h3_index:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    EstadoListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EstadoSummary"
+
+    MunicipioSummary:
+      type: object
+      required:
+        - id
+        - pcode
+        - estado_id
+        - nombre
+        - centroide
+        - h3_index
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: integer
+          format: int64
+        pcode:
+          type: string
+        estado_id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        centroide:
+          $ref: "#/components/schemas/GeoPoint"
+        h3_index:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    MunicipioListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MunicipioSummary"
+
+    ParroquiaSummary:
+      type: object
+      required:
+        - id
+        - pcode
+        - municipio_id
+        - estado_id
+        - nombre
+        - centroide
+        - h3_index
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: integer
+          format: int64
+        pcode:
+          type: string
+        municipio_id:
+          type: integer
+          format: int64
+        estado_id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        centroide:
+          $ref: "#/components/schemas/GeoPoint"
+        h3_index:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    ParroquiaListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParroquiaSummary"
+
+    SectorItem:
+      type: object
+      required:
+        - id
+        - osm_key
+        - nombre
+        - tipo_lugar
+        - es_poligono
+        - centroide
+        - h3_index
+        - parroquia_id
+        - parroquia_nombre
+        - municipio_id
+        - municipio_nombre
+        - estado_id
+        - estado_nombre
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: integer
+          format: int64
+        osm_key:
+          type: string
+        nombre:
+          type: string
+        tipo_lugar:
+          type: string
+        es_poligono:
+          type: boolean
+        centroide:
+          $ref: "#/components/schemas/GeoPoint"
+        h3_index:
+          type: string
+        parroquia_id:
+          type: integer
+          format: int64
+        parroquia_nombre:
+          type: string
+        municipio_id:
+          type: integer
+          format: int64
+        municipio_nombre:
+          type: string
+        estado_id:
+          type: integer
+          format: int64
+        estado_nombre:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    SectorListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectorItem"
+
+    SectorSearchItem:
+      type: object
+      required:
+        - id
+        - nivel
+        - nombre
+        - centroide
+        - h3_index
+        - estado_id
+        - estado_nombre
+        - estado
+        - conteos
+        - porcentaje_afectacion
+      properties:
+        id:
+          type: integer
+          format: int64
+        nivel:
+          $ref: "#/components/schemas/SearchResultLevel"
+        nombre:
+          type: string
+        tipo_lugar:
+          type: string
+          description: Presente únicamente cuando `nivel == sector`
+        es_poligono:
+          type: boolean
+          description: Presente únicamente cuando `nivel == sector`
+        centroide:
+          $ref: "#/components/schemas/GeoPoint"
+        h3_index:
+          type: string
+        parroquia_id:
+          type: integer
+          format: int64
+        parroquia_nombre:
+          type: string
+        municipio_id:
+          type: integer
+          format: int64
+        municipio_nombre:
+          type: string
+        estado_id:
+          type: integer
+          format: int64
+        estado_nombre:
+          type: string
+        estado:
+          $ref: "#/components/schemas/CellStatus"
+        conteos:
+          $ref: "#/components/schemas/AggregatedCounts"
+        porcentaje_afectacion:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        ultima_actualizacion:
+          type: string
+          format: date-time
+
+    SectorSearchResponse:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectorSearchItem"
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+
+    ErrorDetail:
+      type: object
+      required: [code, retryable, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - OUTSIDE_VENEZUELA
+            - INVALID_LOCATION_COMBINATION
+            - NOT_FOUND
+            - SERVICE_UNAVAILABLE
+            - INTERNAL_ERROR
+        retryable:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    CooldownErrorDetail:
+      type: object
+      required: [code, retryable, cooldown_remaining_seconds, message]
+      properties:
+        code:
+          type: string
+          const: REPORT_COOLDOWN_ACTIVE
+        retryable:
+          type: boolean
+          const: false
+        cooldown_remaining_seconds:
+          type: integer
+          minimum: 1
+        message:
+          type: string
+
+    CooldownErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/CooldownErrorDetail"
+
+    RateLimitErrorDetail:
+      type: object
+      required: [code, retryable, retry_after_seconds, message]
+      properties:
+        code:
+          type: string
+          const: RATE_LIMIT_EXCEEDED
+        retryable:
+          type: boolean
+          const: true
+        retry_after_seconds:
+          type: integer
+          minimum: 1
+        message:
+          type: string
+
+    RateLimitErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/RateLimitErrorDetail"

@@ -1,0 +1,93 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "node/30001",
+        "tipo": "substation",
+        "nombre": "Subestación El Marqués",
+        "voltaje": "230000",
+        "operador": "CORPOELEC"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-66.815, 10.493]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/30002",
+        "tipo": "substation",
+        "nombre": "Subestación Boyacá",
+        "voltaje": "69000",
+        "operador": "CORPOELEC"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.89, 10.502],
+            [-66.886, 10.502],
+            [-66.886, 10.505],
+            [-66.89, 10.505],
+            [-66.89, 10.502]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/30003",
+        "tipo": "line",
+        "nombre": "Línea Tacoa - El Marqués 230 kV",
+        "voltaje": "230000",
+        "operador": "CORPOELEC"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-66.95, 10.59],
+          [-66.89, 10.51],
+          [-66.815, 10.493]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/30004",
+        "tipo": "line",
+        "nombre": "Línea Chacao - Petare 69 kV",
+        "voltaje": "69000",
+        "operador": "CORPOELEC"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-66.85, 10.496],
+          [-66.81, 10.485]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_key": "way/30099",
+        "tipo": "line",
+        "nombre": "Línea Degenerada",
+        "voltaje": "115000",
+        "operador": "CORPOELEC"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-66.85, 10.49],
+          [-66.85, 10.49]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE0101",
+        "estado_pcode": "VE01",
+        "nombre": "Libertador"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-67.0, 10.44],
+              [-66.86, 10.44],
+              [-66.86, 10.54],
+              [-67.0, 10.54],
+              [-67.0, 10.44]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE1505",
+        "estado_pcode": "VE15",
+        "nombre": "Chacao"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.86, 10.47],
+            [-66.82, 10.47],
+            [-66.82, 10.54],
+            [-66.86, 10.54],
+            [-66.86, 10.47]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE1519",
+        "estado_pcode": "VE15",
+        "nombre": "Sucre"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-66.82, 10.44],
+            [-66.7, 10.44],
+            [-66.7, 10.54],
+            [-66.82, 10.54],
+            [-66.82, 10.44]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE2301",
+        "estado_pcode": "VE23",
+        "nombre": "Vargas"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-67.0, 10.56],
+            [-66.75, 10.56],
+            [-66.75, 10.62],
+            [-67.0, 10.62],
+            [-67.0, 10.56]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "pcode": "VE2401",
+        "estado_pcode": "VE24",
+        "nombre": "Territorio Insular Francisco de Miranda"
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-66.76, 11.82],
+              [-66.62, 11.82],
+              [-66.62, 11.96],
+              [-66.76, 11.96],
+              [-66.76, 11.82]
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
