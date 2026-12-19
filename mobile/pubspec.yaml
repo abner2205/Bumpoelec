@@ -41,6 +41,7 @@ dependencies:
   h3_flutter_plus: ^1.0.0+v4.2.1
   path_provider: ^2.1.7
   shared_preferences: ^2.5.6
+  connectivity_plus: ^7.3.1
 
 dev_dependencies:
   flutter_test:
