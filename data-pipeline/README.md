@@ -62,3 +62,28 @@ Para conjuntos reales descargados localmente en `data-pipeline/raw/` (ignorado p
 ```powershell
 cargo run --manifest-path backend/Cargo.toml --bin ingest_territories -- --input-dir data-pipeline/raw
 ```
+
+---
+
+## 5. Exportación de Assets Móviles (`gzip` `<= 2,5 MiB`)
+
+Tras ingerir los límites en PostgreSQL/PostGIS, regenerar los polígonos simplificados y comprimidos (`estados.geojson.gz`, `municipios.geojson.gz`, `parroquias.geojson.gz`) empaquetados en `mobile/assets/boundaries/`:
+
+```powershell
+cargo run --manifest-path backend/Cargo.toml --bin export_mobile_boundaries -- --output-dir mobile/assets/boundaries
+```
+
+El binario aplica `ST_SimplifyPreserveTopology` en WGS84 (redondeado a 5 decimales, con *fallback* automático a `ST_Multi(geom)` si una geometría quedara vacía o perdiera tipo poligonal), genera GeoJSON compacto (`pcode`, `nombre`) comprimido con `gzip` determinista (`mtime=0`, nivel máximo) y aborta sin escribir archivos si la suma total excede `2_621_440` bytes (`2,5 MiB`).
+
+Opciones disponibles para ajustar al ingerir los 25/336/1.135 polígonos reales de HDX/OCHA:
+
+- `--max-total-bytes <bytes>` (por defecto: `2621440`)
+- `--tol-estado <deg>` (por defecto: `0.005`)
+- `--tol-municipio <deg>` (por defecto: `0.002`)
+- `--tol-parroquia <deg>` (por defecto: `0.001`)
+
+Ejemplo con tolerancias ajustadas:
+
+```powershell
+cargo run --manifest-path backend/Cargo.toml --bin export_mobile_boundaries -- --output-dir mobile/assets/boundaries --tol-estado 0.008 --tol-municipio 0.003 --tol-parroquia 0.0015
+```
