@@ -18,7 +18,9 @@ import 'package:flutter/foundation.dart' show listEquals;
 /// Cumple con RF-05..RF-09 y RF-10.4:
 /// - Nunca persiste coordenadas GPS exactas (`lat`/`lng`) ni `device_id`.
 /// - Lee siempre el `device_id` vigente al transmitir cada ítem de la cola.
-/// - Reconcilia cooldown (`parroquia_id` + `h3_index` Res 8) tras `200 OK`.
+/// - Reconcilia cooldown (`sector_id`/`parroquia_id` + `h3_index` Res 8) tras `200 OK`.
+/// - En `409 REPORT_COOLDOWN_ACTIVE` renueva la clave de la referencia enviada.
+/// - En `404 NOT_FOUND` al drenar descarta sin bucle y libera cooldown `pending`.
 /// - Nunca libera un cooldown confirmado por el servidor (`source == server`).
 /// - Dispara un único refresco de mapa al concluir un ciclo de vaciado.
 class ReportRepository {
@@ -180,10 +182,12 @@ class ReportRepository {
       LocationSelectionMode.gps || LocationSelectionMode.manualPin =>
         await _safeLatLngToRes8(location.point!),
       LocationSelectionMode.h3Res8 => location.h3Index!.trim().toLowerCase(),
-      LocationSelectionMode.parroquia => null,
+      LocationSelectionMode.parroquia || LocationSelectionMode.sector => null,
     };
 
     final String? cooldownKey = switch (location.mode) {
+      LocationSelectionMode.sector =>
+        cooldownKeyForSector(location.sectorId!),
       LocationSelectionMode.parroquia =>
         cooldownKeyForParroquia(location.parroquiaId!),
       LocationSelectionMode.h3Res8 ||
@@ -575,6 +579,18 @@ class ReportRepository {
           ),
           nowUtc: responseNow,
         );
+        if (preSendItem.sectorId != null && preSendItem.sectorId! > 0) {
+          updatedCooldowns = _upsertCooldown(
+            updatedCooldowns,
+            CooldownEntry(
+              key: cooldownKeyForSector(preSendItem.sectorId!),
+              kind: preSendItem.kind,
+              cooldownUntil: responseNow.add(cooldownDuration),
+              source: CooldownSource.server,
+            ),
+            nowUtc: responseNow,
+          );
+        }
         if (preSendItem.parroquiaId != null && preSendItem.parroquiaId! > 0) {
           updatedCooldowns = _upsertCooldown(
             updatedCooldowns,
@@ -637,7 +653,7 @@ class ReportRepository {
         final updatedCooldowns = _upsertCooldown(
           _state.cooldowns,
           CooldownEntry(
-            key: preSendItem.cooldownKey,
+            key: _cooldownKeyForQueuedItem(preSendItem),
             kind: preSendItem.kind,
             cooldownUntil: cooldownUntil,
             source: CooldownSource.server,
@@ -662,16 +678,29 @@ class ReportRepository {
             .toList(growable: false);
         final updatedCooldowns = _releasePendingCooldownsFor(
           _state.cooldowns,
-          discardedPairs: [(preSendItem.kind, preSendItem.cooldownKey)],
+          discardedPairs: [
+            (preSendItem.kind, preSendItem.cooldownKey),
+            (preSendItem.kind, _cooldownKeyForQueuedItem(preSendItem)),
+          ],
           remainingItems: remaining,
         );
         _state = _state.copyWith(items: remaining, cooldowns: updatedCooldowns);
         await _persistState(_state);
-        _onNotice?.call(response.userMessage);
+        final noticeMessage =
+            response.statusCode == 404 &&
+                    preSendItem.sectorId != null &&
+                    preSendItem.sectorId! > 0
+                ? ReportErrorMessages.sectorNotFoundDiscardedMessage
+                : (response.statusCode == 404 &&
+                        preSendItem.parroquiaId != null &&
+                        preSendItem.parroquiaId! > 0
+                    ? ReportErrorMessages.parroquiaNotFoundDiscardedMessage
+                    : response.userMessage);
+        _onNotice?.call(noticeMessage);
         return _TransmitOutcome(
           result: ReportSubmissionRejected(
             errorCode: response.errorCode,
-            message: response.userMessage,
+            message: noticeMessage,
           ),
         );
 
@@ -740,12 +769,27 @@ class ReportRepository {
     final String? queuedH3;
     final int? queuedParroquiaId;
     final String? queuedParroquiaNombre;
+    final int? queuedSectorId;
+    final String? queuedSectorNombre;
     final String cooldownKey;
 
-    if (location.mode == LocationSelectionMode.parroquia) {
+    if (location.mode == LocationSelectionMode.sector) {
+      queuedH3 = null;
+      queuedParroquiaId = null;
+      queuedParroquiaNombre = null;
+      queuedSectorId = location.sectorId;
+      final trimmedSectorNombre = location.sectorNombre?.trim();
+      queuedSectorNombre =
+          (trimmedSectorNombre != null && trimmedSectorNombre.isNotEmpty)
+              ? trimmedSectorNombre
+              : null;
+      cooldownKey = cooldownKeyForSector(location.sectorId!);
+    } else if (location.mode == LocationSelectionMode.parroquia) {
       queuedH3 = null;
       queuedParroquiaId = location.parroquiaId;
       queuedParroquiaNombre = location.parroquiaNombre?.trim();
+      queuedSectorId = null;
+      queuedSectorNombre = null;
       cooldownKey = cooldownKeyForParroquia(location.parroquiaId!);
     } else {
       if (resolvedH3 == null || !isValidH3Res8Index(resolvedH3)) {
@@ -754,6 +798,8 @@ class ReportRepository {
       queuedH3 = resolvedH3.trim().toLowerCase();
       queuedParroquiaId = null;
       queuedParroquiaNombre = null;
+      queuedSectorId = null;
+      queuedSectorNombre = null;
       cooldownKey = cooldownKeyForH3(queuedH3);
     }
 
@@ -783,6 +829,8 @@ class ReportRepository {
       h3Index: queuedH3,
       parroquiaId: queuedParroquiaId,
       parroquiaNombre: queuedParroquiaNombre,
+      sectorId: queuedSectorId,
+      sectorNombre: queuedSectorNombre,
       horaDeclaradaIso:
           draft.kind == ReportKind.caida ? fixedHoraDeclaradaIso : null,
       franjaHabitual: draft.kind == ReportKind.caida ? draft.franjaHabitual : null,
@@ -1017,6 +1065,21 @@ class ReportRepository {
       nowUtc: nowUtc,
     );
 
+    if (location.mode == LocationSelectionMode.sector &&
+        location.sectorId != null &&
+        location.sectorId! > 0) {
+      updated = _upsertCooldown(
+        updated,
+        CooldownEntry(
+          key: cooldownKeyForSector(location.sectorId!),
+          kind: kind,
+          cooldownUntil: until,
+          source: CooldownSource.server,
+        ),
+        nowUtc: nowUtc,
+      );
+    }
+
     if (location.mode == LocationSelectionMode.parroquia &&
         location.parroquiaId != null &&
         location.parroquiaId! > 0) {
@@ -1039,6 +1102,11 @@ class ReportRepository {
     String? precomputedH3,
   ) {
     final keys = <String>{};
+    if (location.mode == LocationSelectionMode.sector &&
+        location.sectorId != null &&
+        location.sectorId! > 0) {
+      keys.add(cooldownKeyForSector(location.sectorId!));
+    }
     if (location.mode == LocationSelectionMode.parroquia &&
         location.parroquiaId != null &&
         location.parroquiaId! > 0) {
@@ -1048,6 +1116,19 @@ class ReportRepository {
       keys.add(cooldownKeyForH3(precomputedH3));
     }
     return keys.toList(growable: false);
+  }
+
+  static String _cooldownKeyForQueuedItem(QueuedReportItem item) {
+    if (item.sectorId != null && item.sectorId! > 0) {
+      return cooldownKeyForSector(item.sectorId!);
+    }
+    if (item.parroquiaId != null && item.parroquiaId! > 0) {
+      return cooldownKeyForParroquia(item.parroquiaId!);
+    }
+    if (item.h3Index != null && item.h3Index!.trim().isNotEmpty) {
+      return cooldownKeyForH3(item.h3Index!);
+    }
+    return item.cooldownKey.trim().toLowerCase();
   }
 
   List<CooldownEntry> _upsertCooldown(

@@ -17,6 +17,9 @@ class MapControlsOverlay extends StatelessWidget {
     required this.onOpenLocationSettings,
     required this.onOpenAppSettings,
     required this.onDismissLocationNotice,
+    this.onOpenSearch,
+    this.onOpenMonetization,
+    this.showMonetizationEntry = false,
     this.clock,
     this.isCompactLayout = false,
   });
@@ -30,6 +33,9 @@ class MapControlsOverlay extends StatelessWidget {
   final VoidCallback onOpenLocationSettings;
   final VoidCallback onOpenAppSettings;
   final VoidCallback onDismissLocationNotice;
+  final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenMonetization;
+  final bool showMonetizationEntry;
   final DateTime Function()? clock;
   final bool isCompactLayout;
 
@@ -43,6 +49,9 @@ class MapControlsOverlay extends StatelessWidget {
           onToggleInfrastructure: onToggleInfrastructure,
           onRequestMyLocation: onRequestMyLocation,
           onManualRefresh: onManualRefresh,
+          onOpenSearch: onOpenSearch,
+          onOpenMonetization: onOpenMonetization,
+          showMonetizationEntry: showMonetizationEntry,
         );
 
         final bannersPanel = banners.isEmpty
@@ -66,12 +75,20 @@ class MapControlsOverlay extends StatelessWidget {
               );
 
         if (constraints.maxWidth >= 560) {
+          if (banners.isEmpty) {
+            return Align(alignment: Alignment.topRight, child: actions);
+          }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: bannersPanel),
               const SizedBox(width: 8),
-              actions,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (constraints.maxWidth - 8) * 0.58,
+                ),
+                child: actions,
+              ),
             ],
           );
         }
@@ -256,12 +273,18 @@ class _ActionButtonsBar extends StatelessWidget {
     required this.onToggleInfrastructure,
     required this.onRequestMyLocation,
     required this.onManualRefresh,
+    this.onOpenSearch,
+    this.onOpenMonetization,
+    this.showMonetizationEntry = false,
   });
 
   final MapUiState state;
   final VoidCallback onToggleInfrastructure;
   final VoidCallback onRequestMyLocation;
   final VoidCallback onManualRefresh;
+  final VoidCallback? onOpenSearch;
+  final VoidCallback? onOpenMonetization;
+  final bool showMonetizationEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +298,79 @@ class _ActionButtonsBar extends StatelessWidget {
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (onOpenSearch != null)
+          Semantics(
+            label: 'Buscar sectores',
+            button: true,
+            child: Material(
+              color: colorScheme.surface.withValues(alpha: 0.95),
+              elevation: 2,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: colorScheme.outline.withValues(alpha: 0.5),
+                ),
+              ),
+              child: IconButton(
+                key: const Key('open-search-button'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'Buscar sectores',
+                onPressed: onOpenSearch,
+                icon: Icon(Icons.search, color: colorScheme.onSurface),
+              ),
+            ),
+          ),
+        if (showMonetizationEntry && onOpenMonetization != null)
+          Semantics(
+            label: 'Quitar anuncios',
+            button: true,
+            child: Tooltip(
+              message: 'Quitar anuncios',
+              child: Material(
+                color: colorScheme.surface.withValues(alpha: 0.95),
+                elevation: 2,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: colorScheme.outline.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: InkWell(
+                  key: const Key('open-monetization-button'),
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: onOpenMonetization,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_outlined,
+                            size: 18,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Quitar anuncios',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Semantics(
           label: 'Subestaciones y líneas',
           toggled: state.infrastructureEnabled,

@@ -42,6 +42,9 @@ String cooldownKeyForH3(String h3Index) =>
 /// Construye la clave territorial normalizada para una parroquia oficial.
 String cooldownKeyForParroquia(int parroquiaId) => 'parroquia:$parroquiaId';
 
+/// Construye la clave territorial normalizada para un sector OSM.
+String cooldownKeyForSector(int sectorId) => 'sector:$sectorId';
+
 /// Motivo por el cual un ítem fue descartado automáticamente de la cola.
 enum QueueDiscardReason {
   /// Caída con antigüedad `>= 12 h` respecto a su `hora_declarada`.

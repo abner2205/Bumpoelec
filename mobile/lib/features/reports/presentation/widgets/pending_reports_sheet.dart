@@ -347,6 +347,13 @@ class _PendingReportCard extends StatelessWidget {
   }
 
   static String _formatSafeReadableLocation(QueuedReportItem item) {
+    final sectorNombre = item.sectorNombre?.trim();
+    if (sectorNombre != null && sectorNombre.isNotEmpty) {
+      return sectorNombre;
+    }
+    if (item.sectorId != null && item.sectorId! > 0) {
+      return 'Sector #${item.sectorId}';
+    }
     final nombre = item.parroquiaNombre?.trim();
     if (nombre != null && nombre.isNotEmpty) {
       return nombre;

@@ -11,6 +11,8 @@ import 'package:bumpoelec_mobile/features/map/domain/map_models.dart';
 import 'package:bumpoelec_mobile/features/map/domain/touch_hit_resolver.dart';
 import 'package:bumpoelec_mobile/features/map/domain/venezuela_geo_validator.dart';
 import 'package:bumpoelec_mobile/features/map/domain/zoom_level_resolver.dart';
+import 'package:bumpoelec_mobile/features/sectors/domain/sector_models.dart'
+    show SearchResultLevel;
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, ValueListenable, ValueNotifier, immutable;
 
@@ -212,6 +214,10 @@ class MapUiState {
       return current.level == MapLevel.estado ||
           current.level == MapLevel.municipio;
     }
+    if (current is SearchTerritorySelection) {
+      return current.nivel == SearchResultLevel.estado ||
+          current.nivel == SearchResultLevel.municipio;
+    }
     return false;
   }
 
@@ -395,11 +401,32 @@ class MapViewModel extends ChangeNotifier {
   /// Zoom objetivo al centrar en la ubicación aproximada del usuario (`h3_res7`).
   static const double userLocationZoneZoom = 12.5;
 
+  /// Zoom objetivo al encuadrar un `estado` desde el buscador (`< 7.0 - 0.3`).
+  static const double zoomForEstadoFocus = 6.2;
+
+  /// Zoom objetivo al encuadrar un `municipio` desde el buscador (`7.3..9.2`).
+  static const double zoomForMunicipioFocus = 8.5;
+
   /// Zoom objetivo al acercar desde `estado`/`municipio` hacia `parroquia`.
   static const double zoomForReportParroquia = 10.2;
 
   /// Zoom objetivo al acercar desde `h3_res7` hacia `h3_res8`.
   static const double zoomForReportH3Res8 = 14.0;
+
+  /// Aviso discreto cuando un resultado del buscador carece de `centroide` válido.
+  static const String invalidSearchCentroidNotice =
+      'No fue posible centrar el mapa en esta ubicación. Se muestra su estado eléctrico.';
+
+  /// Resuelve el zoom exacto alineado con [ZoomLevelResolver] para cada nivel
+  /// proveniente del buscador o navegador jerárquico (`RF-06.2`).
+  static double zoomForSearchLevel(SearchResultLevel level) {
+    return switch (level) {
+      SearchResultLevel.estado => zoomForEstadoFocus,
+      SearchResultLevel.municipio => zoomForMunicipioFocus,
+      SearchResultLevel.parroquia => zoomForReportParroquia,
+      SearchResultLevel.sector => zoomForReportH3Res8,
+    };
+  }
 
   /// Guía mostrada cuando una parroquia local en `sin_datos` carece de ID numérico.
   static const String missingParroquiaIdHint =
@@ -474,12 +501,18 @@ class MapViewModel extends ChangeNotifier {
   bool _isPaused = false;
   bool _disposed = false;
 
-  /// Evalúa si [selection] permite habilitar `"Reportar en esta zona"` (RF-09.2).
+  /// Evalúa si [selection] permite habilitar `"Reportar en esta zona"` (RF-09.2, RF-07.2).
+  ///
+  /// Jamás consulta `h3_index` proveniente de resúmenes o sectores del buscador.
   static bool evaluateCanReportDirectly(MapSelection? selection) {
     return switch (selection) {
       H3Res8Selection(:final item) => item.id.trim().isNotEmpty,
       AdminTerritorySelection(:final level, :final parroquiaId) =>
         level == MapLevel.parroquia && parroquiaId != null && parroquiaId > 0,
+      SearchTerritorySelection(:final nivel, :final id) =>
+        (nivel == SearchResultLevel.sector ||
+                nivel == SearchResultLevel.parroquia) &&
+            id > 0,
       _ => false,
     };
   }
@@ -853,6 +886,36 @@ class MapViewModel extends ChangeNotifier {
     _updateState(_state.copyWith(selection: resolvedSelection));
   }
 
+  /// Selecciona un territorio o sector proveniente del buscador/navegador.
+  ///
+  /// Reemplaza cualquier selección previa en el panel único. Si [focusPoint]
+  /// es finito y válido en WGS84 y [moveCameraIfValid] es `true`, emite un
+  /// [CameraCommand] con el zoom exacto del nivel y retorna `true`.
+  /// Si el `centroide` es inválido o falta, conserva la ficha abierta sin mover
+  /// la cámara y retorna `false` (`RF-06.2`, `RF-06.3`).
+  bool selectSearchResult(
+    SearchTerritorySelection selection, {
+    bool moveCameraIfValid = true,
+  }) {
+    if (_disposed) return false;
+    final focusPoint = selection.focusPoint;
+    final hasValidFocus = focusPoint != null && focusPoint.isValidWgs84;
+    if (moveCameraIfValid && hasValidFocus) {
+      final command = _nextCameraCommand(
+        target: focusPoint,
+        zoom: zoomForSearchLevel(selection.nivel),
+        reason: 'search_selection',
+      );
+      _updateState(
+        _state.copyWith(selection: selection, cameraCommand: command),
+      );
+      return true;
+    }
+
+    _updateState(_state.copyWith(selection: selection));
+    return hasValidFocus;
+  }
+
   /// Cierra el *bottom sheet* limpiando la selección activa.
   void clearSelection() {
     if (_disposed || _state.selection == null) return;
@@ -882,6 +945,13 @@ class MapViewModel extends ChangeNotifier {
           selection.focusPoint ??
           _state.adminBoundaries?.byPcode[selection.pcode]?.centroid ??
           _lastViewport.center;
+      zoom = zoomForReportParroquia;
+    } else if (selection is SearchTerritorySelection &&
+        (selection.nivel == SearchResultLevel.estado ||
+            selection.nivel == SearchResultLevel.municipio)) {
+      final focus = selection.focusPoint;
+      target =
+          (focus != null && focus.isValidWgs84) ? focus : _lastViewport.center;
       zoom = zoomForReportParroquia;
     }
 

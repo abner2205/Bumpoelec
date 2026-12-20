@@ -843,6 +843,13 @@ class _ReportModalSheetState extends State<ReportModalSheet> {
             : (location.parroquiaId != null
                 ? 'Parroquia #${location.parroquiaId}'
                 : 'Parroquia'),
+      LocationSelectionMode.sector =>
+        location.sectorNombre != null &&
+                location.sectorNombre!.trim().isNotEmpty
+            ? location.sectorNombre!.trim()
+            : (location.sectorId != null
+                ? 'Sector #${location.sectorId}'
+                : 'Sector'),
     };
   }
 

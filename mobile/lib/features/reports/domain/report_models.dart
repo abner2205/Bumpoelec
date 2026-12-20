@@ -50,6 +50,7 @@ enum LocationSelectionMode {
   manualPin,
   h3Res8,
   parroquia,
+  sector,
 }
 
 /// Hora local de Venezuela (`VET`, `UTC-4`) sin dependencia de la zona del SO.
@@ -103,6 +104,8 @@ class ReportLocationSpec {
     this.h3Index,
     this.parroquiaId,
     this.parroquiaNombre,
+    this.sectorId,
+    this.sectorNombre,
   });
 
   /// Ubicación obtenida mediante lectura GPS puntual (`origen = "gps"`).
@@ -127,11 +130,23 @@ class ReportLocationSpec {
          parroquiaNombre: parroquiaNombre,
        );
 
+  /// Sector/urbanización OSM preseleccionado (`origen = "manual"`).
+  const ReportLocationSpec.sector({
+    required int sectorId,
+    String? sectorNombre,
+  }) : this._(
+         mode: LocationSelectionMode.sector,
+         sectorId: sectorId,
+         sectorNombre: sectorNombre,
+       );
+
   final LocationSelectionMode mode;
   final GeoPoint? point;
   final String? h3Index;
   final int? parroquiaId;
   final String? parroquiaNombre;
+  final int? sectorId;
+  final String? sectorNombre;
 
   /// Origen correspondiente según el contrato `openapi.yaml`.
   ReportOrigin get origin =>
@@ -152,6 +167,10 @@ class ReportLocationSpec {
         parroquiaNombre != null && parroquiaNombre!.trim().isNotEmpty
             ? parroquiaNombre!.trim()
             : (parroquiaId != null ? 'Parroquia #$parroquiaId' : 'Parroquia'),
+      LocationSelectionMode.sector =>
+        sectorNombre != null && sectorNombre!.trim().isNotEmpty
+            ? sectorNombre!.trim()
+            : (sectorId != null ? 'Sector #$sectorId' : 'Sector'),
     };
   }
 
@@ -163,17 +182,27 @@ class ReportLocationSpec {
           point == other.point &&
           h3Index == other.h3Index &&
           parroquiaId == other.parroquiaId &&
-          parroquiaNombre == other.parroquiaNombre;
+          parroquiaNombre == other.parroquiaNombre &&
+          sectorId == other.sectorId &&
+          sectorNombre == other.sectorNombre;
 
   @override
-  int get hashCode =>
-      Object.hash(mode, point, h3Index, parroquiaId, parroquiaNombre);
+  int get hashCode => Object.hash(
+    mode,
+    point,
+    h3Index,
+    parroquiaId,
+    parroquiaNombre,
+    sectorId,
+    sectorNombre,
+  );
 
   @override
   String toString() =>
       'ReportLocationSpec(mode: ${mode.name}, origin: ${origin.apiValue}, '
       'hasPoint: ${point != null}, h3Index: $h3Index, '
       'parroquiaId: $parroquiaId, parroquiaNombre: $parroquiaNombre, '
+      'sectorId: $sectorId, sectorNombre: $sectorNombre, '
       'coords: [REDACTED])';
 }
 
@@ -291,8 +320,8 @@ enum QueuedReportStatus {
 /// Reporte pendiente en la cola offline.
 ///
 /// Por privacidad estricta (RF-07.3), esta entidad jamás almacena `lat`, `lng`
-/// ni `deviceId`; solo referencias territoriales agregadas (`h3Index` Res 8 o
-/// `parroquiaId` + `parroquiaNombre`).
+/// ni `deviceId`; solo referencias territoriales agregadas (`h3Index` Res 8,
+/// `parroquiaId` + `parroquiaNombre`, o `sectorId` + `sectorNombre`).
 @immutable
 class QueuedReportItem {
   const QueuedReportItem({
@@ -301,6 +330,8 @@ class QueuedReportItem {
     this.h3Index,
     this.parroquiaId,
     this.parroquiaNombre,
+    this.sectorId,
+    this.sectorNombre,
     this.horaDeclaradaIso,
     this.franjaHabitual,
     this.tiempoEstimadoHoras,
@@ -316,6 +347,8 @@ class QueuedReportItem {
   final String? h3Index;
   final int? parroquiaId;
   final String? parroquiaNombre;
+  final int? sectorId;
+  final String? sectorNombre;
   final String? horaDeclaradaIso;
   final FranjaHabitual? franjaHabitual;
   final double? tiempoEstimadoHoras;
@@ -329,6 +362,13 @@ class QueuedReportItem {
 
   /// Referencia legible para la interfaz (nunca incluye GPS exacto).
   String get readableLocationLabel {
+    final sNombre = sectorNombre?.trim();
+    if (sNombre != null && sNombre.isNotEmpty) {
+      return sNombre;
+    }
+    if (sectorId != null && sectorId! > 0) {
+      return 'Sector #$sectorId';
+    }
     final nombre = parroquiaNombre?.trim();
     if (nombre != null && nombre.isNotEmpty) {
       return nombre;
@@ -352,6 +392,10 @@ class QueuedReportItem {
     bool clearParroquiaId = false,
     String? parroquiaNombre,
     bool clearParroquiaNombre = false,
+    int? sectorId,
+    bool clearSectorId = false,
+    String? sectorNombre,
+    bool clearSectorNombre = false,
     String? horaDeclaradaIso,
     bool clearHoraDeclaradaIso = false,
     FranjaHabitual? franjaHabitual,
@@ -374,6 +418,9 @@ class QueuedReportItem {
           clearParroquiaNombre
               ? null
               : (parroquiaNombre ?? this.parroquiaNombre),
+      sectorId: clearSectorId ? null : (sectorId ?? this.sectorId),
+      sectorNombre:
+          clearSectorNombre ? null : (sectorNombre ?? this.sectorNombre),
       horaDeclaradaIso:
           clearHoraDeclaradaIso
               ? null
@@ -402,6 +449,8 @@ class QueuedReportItem {
           h3Index == other.h3Index &&
           parroquiaId == other.parroquiaId &&
           parroquiaNombre == other.parroquiaNombre &&
+          sectorId == other.sectorId &&
+          sectorNombre == other.sectorNombre &&
           horaDeclaradaIso == other.horaDeclaradaIso &&
           franjaHabitual == other.franjaHabitual &&
           tiempoEstimadoHoras == other.tiempoEstimadoHoras &&
@@ -418,6 +467,8 @@ class QueuedReportItem {
     h3Index,
     parroquiaId,
     parroquiaNombre,
+    sectorId,
+    sectorNombre,
     horaDeclaradaIso,
     franjaHabitual,
     tiempoEstimadoHoras,
@@ -671,6 +722,12 @@ abstract final class ReportErrorMessages {
 
   static const String notFoundMessage =
       'La zona o parroquia seleccionada ya no está disponible.';
+
+  static const String sectorNotFoundDiscardedMessage =
+      'El sector seleccionado ya no está disponible en el catálogo y se descartó el reporte pendiente.';
+
+  static const String parroquiaNotFoundDiscardedMessage =
+      'La parroquia seleccionada ya no está disponible en el catálogo y se descartó el reporte pendiente.';
 
   static const String invalidDeviceIdMessage =
       'No pudimos inicializar el identificador local del dispositivo.';
