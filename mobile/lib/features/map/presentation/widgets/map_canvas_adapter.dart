@@ -7,6 +7,7 @@ import 'package:bumpoelec_mobile/features/map/data/admin_boundaries_repository.d
 import 'package:bumpoelec_mobile/features/map/domain/map_models.dart';
 import 'package:bumpoelec_mobile/features/map/domain/touch_hit_resolver.dart';
 import 'package:bumpoelec_mobile/features/map/presentation/map_view_model.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 
@@ -1431,14 +1432,31 @@ class _MapCanvasAdapterState extends State<MapCanvasAdapter> {
   @override
   Widget build(BuildContext context) {
     final builder = widget.canvasBuilder;
-    final canvas = builder != null
-        ? builder(context, _layerData, _callbacks, _delegate)
-        : (_delegate is MapLibreCanvasDelegate
-              ? (_delegate as MapLibreCanvasDelegate).buildMapWidget(
-                  layers: _layerData,
-                  callbacks: _callbacks,
-                )
-              : const SizedBox.expand());
+    Widget canvas;
+    if (builder != null) {
+      canvas = builder(context, _layerData, _callbacks, _delegate);
+    } else if (_delegate is MapLibreCanvasDelegate) {
+      canvas = (_delegate as MapLibreCanvasDelegate).buildMapWidget(
+        layers: _layerData,
+        callbacks: _callbacks,
+      );
+      // Workaround para maplibre_native 0.4.1 en Android: crea el
+      // SurfaceProducer con physicalSize (width * dpr) pero adjunta
+      // AndroidSurfaceDescriptor con logicalSize (width, height), lo que
+      // recorta el viewport OpenGL a 1/dpr en la esquina inferior izquierda.
+      // Fijar devicePixelRatio: 1.0 solo sobre el lienzo alinea ambos
+      // tamaños sin degradar los overlays Flutter circundantes.
+      final mediaQuery = MediaQuery.maybeOf(context);
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          mediaQuery != null) {
+        canvas = MediaQuery(
+          data: mediaQuery.copyWith(devicePixelRatio: 1.0),
+          child: canvas,
+        );
+      }
+    } else {
+      canvas = const SizedBox.expand();
+    }
 
     return ColoredBox(
       key: _layerData.basemapTimedOut
