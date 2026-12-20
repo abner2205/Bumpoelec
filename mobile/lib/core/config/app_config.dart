@@ -26,7 +26,14 @@ class AppConfig {
     this.localCacheMaxBytes = defaultLocalCacheMaxBytes,
     this.adminAssetsMaxBytes = defaultAdminAssetsMaxBytes,
     this.venezuelaCoastMarginKm = defaultVenezuelaCoastMarginKm,
-  }) : mapDebounceMs = mapDebounceMs < minMapDebounceMs
+    this.monetizationEnabled = defaultMonetizationEnabled,
+    this.adMobAppOpenAdUnitId = defaultAdMobAppOpenAdUnitId,
+    this.adMobAndroidAppId = defaultAdMobAndroidAppId,
+    String removeAdsProductId = defaultRemoveAdsProductId,
+  }) : _removeAdsProductId = removeAdsProductId == ''
+           ? defaultRemoveAdsProductId
+           : removeAdsProductId,
+       mapDebounceMs = mapDebounceMs < minMapDebounceMs
            ? minMapDebounceMs
            : (mapDebounceMs > maxMapDebounceMs
                  ? maxMapDebounceMs
@@ -54,6 +61,22 @@ class AppConfig {
       'MAP_DEBOUNCE_MS',
       defaultValue: defaultMapDebounceMs,
     );
+    const monetizationEnabled = bool.fromEnvironment(
+      'MONETIZATION_ENABLED',
+      defaultValue: defaultMonetizationEnabled,
+    );
+    const adMobAppOpenAdUnitId = String.fromEnvironment(
+      'ADMOB_APP_OPEN_AD_UNIT_ID',
+      defaultValue: defaultAdMobAppOpenAdUnitId,
+    );
+    const adMobAndroidAppId = String.fromEnvironment(
+      'ADMOB_ANDROID_APP_ID',
+      defaultValue: defaultAdMobAndroidAppId,
+    );
+    const removeAdsProductId = String.fromEnvironment(
+      'REMOVE_ADS_PRODUCT_ID',
+      defaultValue: defaultRemoveAdsProductId,
+    );
 
     return AppConfig(
       apiBaseUrl: apiBaseUrl.trim().isEmpty ? defaultApiBaseUrl : apiBaseUrl,
@@ -65,6 +88,12 @@ class AppConfig {
           ? defaultBasemapStyleDarkUrl
           : basemapStyleDarkUrl,
       mapDebounceMs: debounceMs,
+      monetizationEnabled: monetizationEnabled,
+      adMobAppOpenAdUnitId: adMobAppOpenAdUnitId,
+      adMobAndroidAppId: adMobAndroidAppId,
+      removeAdsProductId: removeAdsProductId.trim().isEmpty
+          ? defaultRemoveAdsProductId
+          : removeAdsProductId.trim(),
     );
   }
 
@@ -98,6 +127,16 @@ class AppConfig {
   static const int defaultAdminAssetsMaxBytes = 2621440;
   static const double defaultVenezuelaCoastMarginKm = 15.0;
 
+  static const bool defaultMonetizationEnabled = false;
+  static const String defaultAdMobAppOpenAdUnitId = '';
+  static const String defaultAdMobAndroidAppId = '';
+  static const String defaultRemoveAdsProductId = 'remove_ads';
+
+  /// Patrón estricto para validar identificadores de bloque AdMob App Open.
+  static final RegExp adMobAppOpenAdUnitIdPattern = RegExp(
+    r'^ca-app-pub-\d{16}/\d{10}$',
+  );
+
   final String apiBaseUrl;
   final String basemapPmtilesUrl;
   final String basemapStyleLightUrl;
@@ -121,6 +160,29 @@ class AppConfig {
   final int localCacheMaxBytes;
   final int adminAssetsMaxBytes;
   final double venezuelaCoastMarginKm;
+
+  final bool monetizationEnabled;
+  final String adMobAppOpenAdUnitId;
+  final String adMobAndroidAppId;
+  final String _removeAdsProductId;
+
+  /// Identificador de producto no consumible en Google Play Billing.
+  ///
+  /// Garantiza el fallback obligatorio `'remove_ads'` si no se define, llega
+  /// vacío o contiene únicamente espacios en blanco.
+  String get removeAdsProductId {
+    final trimmed = _removeAdsProductId.trim();
+    return trimmed.isEmpty ? defaultRemoveAdsProductId : trimmed;
+  }
+
+  /// Valida el formato de un ID de bloque AdMob App Open (`ca-app-pub-...`).
+  static bool isValidAppOpenAdUnitId(String adUnitId) =>
+      adMobAppOpenAdUnitIdPattern.hasMatch(adUnitId);
+
+  /// Indica si el bloque App Open Ad configurado es válido, evaluado únicamente
+  /// cuando [monetizationEnabled] es `true`.
+  bool get hasValidAppOpenAdUnitId =>
+      monetizationEnabled && isValidAppOpenAdUnitId(adMobAppOpenAdUnitId);
 
   Duration get mapDebounceDuration => Duration(milliseconds: mapDebounceMs);
 

@@ -269,7 +269,8 @@ String? validateVenezuelaPoint(
 ///
 /// Garantiza:
 /// - Exclusividad estricta de ubicación (`gps`: solo `lat`/`lng`; `manual`:
-///   exactamente una entre `(lat, lng)`, `h3_index` Res 8 o `parroquia_id > 0`).
+///   exactamente una entre `(lat, lng)`, `h3_index` Res 8, `parroquia_id > 0`
+///   o `sector_id > 0`).
 /// - Finitud y WGS84 validados antes de `VenezuelaGeoValidator` (`15 km`).
 /// - Hora específica `VET` con cruce de medianoche, `< 12 h` y `<= 5 min` de adelanto.
 /// - `tiempo_estimado_horas` en `[1.0, 24.0]` pasos de `0,5 h` (coma o punto),
@@ -335,6 +336,15 @@ ReportValidationResult validateAndBuildReportPayload({
         } else {
           payload['origen'] = ReportOrigin.manual.apiValue;
           payload['parroquia_id'] = parroquiaId;
+        }
+      case LocationSelectionMode.sector:
+        final sectorId = location.sectorId;
+        if (sectorId == null || sectorId <= 0) {
+          fieldErrors[ReportField.location] =
+              ReportErrorMessages.invalidLocationCombinationMessage;
+        } else {
+          payload['origen'] = ReportOrigin.manual.apiValue;
+          payload['sector_id'] = sectorId;
         }
     }
   }
@@ -418,9 +428,12 @@ ReportValidationResult buildPayloadFromQueuedItem({
 
   final hasH3 = item.h3Index != null && item.h3Index!.trim().isNotEmpty;
   final hasParroquia = item.parroquiaId != null;
+  final hasSector = item.sectorId != null;
+  final presentCount =
+      (hasH3 ? 1 : 0) + (hasParroquia ? 1 : 0) + (hasSector ? 1 : 0);
 
-  if (hasH3 == hasParroquia) {
-    // Exclusividad estricta: exactamente una referencia agregada válida.
+  if (presentCount != 1) {
+    // Exclusividad estricta 1-de-3: exactamente una referencia agregada válida.
     fieldErrors[ReportField.location] =
         ReportErrorMessages.invalidLocationCombinationMessage;
   } else if (hasH3) {
@@ -432,7 +445,7 @@ ReportValidationResult buildPayloadFromQueuedItem({
       payload['origen'] = ReportOrigin.manual.apiValue;
       payload['h3_index'] = normalizedH3;
     }
-  } else {
+  } else if (hasParroquia) {
     final parroquiaId = item.parroquiaId!;
     if (parroquiaId <= 0) {
       fieldErrors[ReportField.location] =
@@ -440,6 +453,15 @@ ReportValidationResult buildPayloadFromQueuedItem({
     } else {
       payload['origen'] = ReportOrigin.manual.apiValue;
       payload['parroquia_id'] = parroquiaId;
+    }
+  } else {
+    final sectorId = item.sectorId!;
+    if (sectorId <= 0) {
+      fieldErrors[ReportField.location] =
+          ReportErrorMessages.invalidLocationCombinationMessage;
+    } else {
+      payload['origen'] = ReportOrigin.manual.apiValue;
+      payload['sector_id'] = sectorId;
     }
   }
 

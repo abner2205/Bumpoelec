@@ -1,6 +1,8 @@
 import 'package:bumpoelec_mobile/core/theme/bumpoelec_theme.dart';
 import 'package:bumpoelec_mobile/features/map/domain/map_formatters.dart';
 import 'package:bumpoelec_mobile/features/map/domain/map_models.dart';
+import 'package:bumpoelec_mobile/features/sectors/domain/sector_models.dart'
+    show SearchResultLevel, formatHierarchySubtitle;
 import 'package:material_ui/material_ui.dart';
 
 /// Panel inferior único (no apilable) y deslizable/cerrable para inspeccionar
@@ -139,6 +141,13 @@ class MapDetailBottomSheet extends StatelessWidget {
         theme: theme,
         colorScheme: colorScheme,
         selection: s,
+      ),
+      final SearchTerritorySelection s => _buildSearchTerritoryBody(
+        theme: theme,
+        colorScheme: colorScheme,
+        palette: palette,
+        selection: s,
+        nowUtc: nowUtc,
       ),
     };
   }
@@ -429,18 +438,137 @@ class MapDetailBottomSheet extends StatelessWidget {
     );
   }
 
+  Widget _buildSearchTerritoryBody({
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required BumpoelecStatusPalette palette,
+    required SearchTerritorySelection selection,
+    required DateTime nowUtc,
+  }) {
+    final cleanTipoLugar = selection.tipoLugar?.trim();
+    final levelLabel =
+        selection.nivel == SearchResultLevel.sector &&
+            cleanTipoLugar != null &&
+            cleanTipoLugar.isNotEmpty
+        ? '${selection.nivel.labelEs} · $cleanTipoLugar'
+        : selection.nivel.labelEs;
+    final hierarchySubtitle = formatHierarchySubtitle(
+      nivel: selection.nivel,
+      nombre: selection.nombre,
+      parroquiaNombre: selection.parroquiaNombre,
+      municipioNombre: selection.municipioNombre,
+      estadoNombre: selection.estadoNombre,
+    );
+    final subtitle = hierarchySubtitle != null
+        ? '$levelLabel · $hierarchySubtitle'
+        : levelLabel;
+    final updatedText =
+        (selection.conteos.celdasConDatos == 0 ||
+            selection.ultimaActualizacion == null)
+        ? 'Sin datos'
+        : MapFormatters.formatLastUpdated(
+            selection.ultimaActualizacion,
+            nowUtc: nowUtc,
+          );
+    final affectedText = MapFormatters.formatAffectedPercentage(
+      selection.porcentajeAfectacion,
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildHeader(
+          theme,
+          colorScheme,
+          title: selection.nombre,
+          subtitle: subtitle,
+        ),
+        if (selection.isOffline) ...[
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('search-selection-offline-notice'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: palette.sinLuzProbable.badgeBgColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: palette.sinLuzProbable.borderColor.withValues(
+                  alpha: 0.65,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 16,
+                  color: palette.sinLuzProbable.badgeFgColor,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    selection.cachedSavedAt != null
+                        ? MapFormatters.formatOfflineFreshness(
+                            nowUtc.difference(
+                              selection.cachedSavedAt!.toUtc(),
+                            ),
+                            staleWarningThreshold: const Duration(hours: 12),
+                          ).label
+                        : 'Sin conexión · Datos guardados',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.sinLuzProbable.badgeFgColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _StatusBadge(visual: palette.byKey(selection.estado.apiValue)),
+            Text(
+              'Afectación: $affectedText',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _MetricLine(
+          icon: Icons.schedule,
+          label: 'Última actualización',
+          value: updatedText,
+        ),
+        const SizedBox(height: 8),
+        _CountsWrap(conteos: selection.conteos),
+      ],
+    );
+  }
+
   List<Widget> _buildActionSection(
     BuildContext context,
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
     final current = selection;
-    final isParroquiaOrRes8 =
+    final isReportableDirectly =
         current is H3Res8Selection ||
         (current is AdminTerritorySelection &&
-            current.level == MapLevel.parroquia);
+            current.level == MapLevel.parroquia) ||
+        (current is SearchTerritorySelection &&
+            (current.nivel == SearchResultLevel.sector ||
+                current.nivel == SearchResultLevel.parroquia));
 
-    if (isParroquiaOrRes8) {
+    if (isReportableDirectly) {
       return [
         const SizedBox(height: 12),
         FilledButton.icon(
@@ -466,7 +594,10 @@ class MapDetailBottomSheet extends StatelessWidget {
         current is H3Res7Selection ||
         (current is AdminTerritorySelection &&
             (current.level == MapLevel.estado ||
-                current.level == MapLevel.municipio));
+                current.level == MapLevel.municipio)) ||
+        (current is SearchTerritorySelection &&
+            (current.nivel == SearchResultLevel.estado ||
+                current.nivel == SearchResultLevel.municipio));
 
     if (isZoomableToReport) {
       return [

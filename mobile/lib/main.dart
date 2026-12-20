@@ -2,9 +2,13 @@ import 'package:bumpoelec_mobile/core/cache/local_map_cache.dart';
 import 'package:bumpoelec_mobile/core/config/app_config.dart';
 import 'package:bumpoelec_mobile/core/device/device_id_service.dart';
 import 'package:bumpoelec_mobile/core/location/location_service.dart';
+import 'package:bumpoelec_mobile/core/monetization/local_entitlement_store.dart';
+import 'package:bumpoelec_mobile/core/monetization/monetization_controller.dart';
+import 'package:bumpoelec_mobile/core/monetization/monetization_ports.dart';
 import 'package:bumpoelec_mobile/core/network/connectivity_monitor.dart';
 import 'package:bumpoelec_mobile/core/network/map_http_client.dart';
 import 'package:bumpoelec_mobile/core/network/report_http_client.dart';
+import 'package:bumpoelec_mobile/core/network/sectors_http_client.dart';
 import 'package:bumpoelec_mobile/core/theme/bumpoelec_theme.dart';
 import 'package:bumpoelec_mobile/features/map/data/admin_boundaries_repository.dart';
 import 'package:bumpoelec_mobile/features/map/data/infrastructure_repository.dart';
@@ -18,6 +22,9 @@ import 'package:bumpoelec_mobile/features/reports/data/report_repository.dart';
 import 'package:bumpoelec_mobile/features/reports/domain/h3_cell_indexer.dart';
 import 'package:bumpoelec_mobile/features/reports/presentation/offline_queue_view_model.dart';
 import 'package:bumpoelec_mobile/features/reports/presentation/report_form_view_model.dart';
+import 'package:bumpoelec_mobile/features/sectors/data/sectors_local_cache.dart';
+import 'package:bumpoelec_mobile/features/sectors/data/sectors_repository.dart';
+import 'package:bumpoelec_mobile/features/sectors/presentation/sectors_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -37,6 +44,8 @@ class BumpoelecApp extends StatefulWidget {
     this.viewModel,
     this.reportFormViewModel,
     this.offlineQueueViewModel,
+    this.sectorsViewModel,
+    this.monetizationController,
     this.mapCanvasBuilder,
     this.mapCanvasDelegateFactory,
     this.onReportRequested,
@@ -48,6 +57,8 @@ class BumpoelecApp extends StatefulWidget {
   final MapViewModel? viewModel;
   final ReportFormViewModel? reportFormViewModel;
   final OfflineQueueViewModel? offlineQueueViewModel;
+  final SectorsViewModel? sectorsViewModel;
+  final MonetizationController? monetizationController;
   final MapCanvasBuilder? mapCanvasBuilder;
   final MapCanvasDelegateFactory? mapCanvasDelegateFactory;
   final OnReportRequested? onReportRequested;
@@ -65,11 +76,16 @@ class _BumpoelecAppState extends State<BumpoelecApp> {
 
   ReportFormViewModel? _reportFormViewModel;
   OfflineQueueViewModel? _offlineQueueViewModel;
+  SectorsViewModel? _sectorsViewModel;
+  MonetizationController? _monetizationController;
   bool _ownsReportFormViewModel = false;
   bool _ownsOfflineQueueViewModel = false;
+  bool _ownsSectorsViewModel = false;
+  bool _ownsMonetizationController = false;
 
   MapHttpClient? _ownedHttpClient;
   ReportHttpClient? _ownedReportHttpClient;
+  SectorsHttpClient? _ownedSectorsHttpClient;
   ConnectivityMonitor? _ownedConnectivityMonitor;
 
   @override
@@ -85,6 +101,7 @@ class _BumpoelecAppState extends State<BumpoelecApp> {
       _ownsViewModel = false;
       _reportFormViewModel = externalFormViewModel;
       _offlineQueueViewModel = externalQueueViewModel;
+      _sectorsViewModel = widget.sectorsViewModel;
     } else {
       final httpClient = MapHttpClient(timeout: _config.httpTimeout);
       _ownedHttpClient = httpClient;
@@ -180,11 +197,62 @@ class _BumpoelecAppState extends State<BumpoelecApp> {
           _ownsReportFormViewModel = true;
         }
       }
+
+      if (widget.sectorsViewModel != null) {
+        _sectorsViewModel = widget.sectorsViewModel;
+      } else {
+        final sectorsHttpClient = SectorsHttpClient(
+          baseUrl: _config.apiBaseUrl,
+          timeout: _config.httpTimeout,
+        );
+        _ownedSectorsHttpClient = sectorsHttpClient;
+        final sectorsLocalCache = SectorsLocalCache(
+          store: PathProviderFileStore(
+            fileName: SectorsLocalCache.defaultFileName,
+          ),
+          clock: widget.clock,
+        );
+        final sectorsRepository = SectorsRepository(
+          httpClient: sectorsHttpClient,
+          localCache: sectorsLocalCache,
+          clock: widget.clock,
+        );
+        _sectorsViewModel = SectorsViewModel(
+          repository: sectorsRepository,
+          clock: widget.clock,
+        );
+        _ownsSectorsViewModel = true;
+      }
+    }
+
+    if (widget.monetizationController != null) {
+      _monetizationController = widget.monetizationController;
+    } else {
+      final entitlementStore = LocalEntitlementStore(
+        store: PathProviderFileStore(
+          fileName: LocalEntitlementStore.defaultFileName,
+        ),
+      );
+      _monetizationController = MonetizationController(
+        config: _config,
+        entitlementStore: entitlementStore,
+        consentClient: const NoOpConsentClient(),
+        appOpenAdClient: const NoOpAppOpenAdClient(),
+        billingClient: const NoOpBillingClient(),
+        clock: widget.clock,
+      );
+      _ownsMonetizationController = true;
     }
   }
 
   @override
   void dispose() {
+    if (_ownsMonetizationController) {
+      _monetizationController?.dispose();
+    }
+    if (_ownsSectorsViewModel) {
+      _sectorsViewModel?.dispose();
+    }
     if (_ownsReportFormViewModel) {
       _reportFormViewModel?.dispose();
     }
@@ -194,6 +262,7 @@ class _BumpoelecAppState extends State<BumpoelecApp> {
     if (_ownsViewModel) {
       _viewModel.dispose();
     }
+    _ownedSectorsHttpClient?.dispose();
     _ownedReportHttpClient?.dispose();
     _ownedConnectivityMonitor?.dispose();
     _ownedHttpClient?.dispose();
@@ -212,6 +281,8 @@ class _BumpoelecAppState extends State<BumpoelecApp> {
         viewModel: _viewModel,
         reportFormViewModel: _reportFormViewModel,
         offlineQueueViewModel: _offlineQueueViewModel,
+        sectorsViewModel: _sectorsViewModel,
+        monetizationController: _monetizationController,
         mapCanvasBuilder: widget.mapCanvasBuilder,
         mapCanvasDelegateFactory: widget.mapCanvasDelegateFactory,
         onReportRequested: widget.onReportRequested,

@@ -29,6 +29,7 @@ abstract final class MapCanvasLayerIds {
 
   static const String selectionFillLayer = 'bumpoelec-selection-fill';
   static const String selectionOutlineLayer = 'bumpoelec-selection-outline';
+  static const String selectionPointLayer = 'bumpoelec-selection-point';
 
   static const String infrastructureLinesLayer = 'bumpoelec-infra-lines';
   static const String infrastructurePolygonFillLayer =
@@ -524,6 +525,33 @@ Map<String, Object?> buildSelectionGeoJson({
           'dashPattern': const <double>[],
         },
       });
+
+    case SearchTerritorySelection(
+      :final nivel,
+      :final id,
+      :final estado,
+      :final focusPoint,
+    ):
+      if (focusPoint != null && focusPoint.isValidWgs84) {
+        final visual = palette.byKey(estado.apiValue);
+        features.add({
+          'type': 'Feature',
+          'id': '${nivel.apiValue}:$id',
+          'geometry': {
+            'type': 'Point',
+            'coordinates': [focusPoint.lng, focusPoint.lat],
+          },
+          'properties': _buildStatusProperties(
+            statusKey: estado.apiValue,
+            visual: visual,
+            extra: {
+              'selectionKind': 'search_territory',
+              'nivel': nivel.apiValue,
+              'id': id,
+            },
+          ),
+        });
+      }
   }
 
   return _featureCollection(features);
@@ -1199,6 +1227,24 @@ class MapLibreCanvasDelegate implements MapCanvasDelegate {
           sourceId: MapCanvasLayerIds.selectionSource,
           color: Expression.get('borderColor').convertToColor(),
           width: const Expression.literal(4.0),
+        ),
+      );
+    }
+
+    if (style.layers[MapCanvasLayerIds.selectionPointLayer] == null) {
+      await style.layers.add(
+        CircleStyleLayer(
+          id: MapCanvasLayerIds.selectionPointLayer,
+          sourceId: MapCanvasLayerIds.selectionSource,
+          filter: const Expression.raw([
+            '==',
+            ['geometry-type'],
+            'Point',
+          ]),
+          radius: const Expression.literal(9.0),
+          color: Expression.get('fillColor').convertToColor(),
+          strokeColor: Expression.get('borderColor').convertToColor(),
+          strokeWidth: const Expression.literal(3.0),
         ),
       );
     }

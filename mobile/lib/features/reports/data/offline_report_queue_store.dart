@@ -267,6 +267,8 @@ class OfflineReportQueueStore {
       if (item.parroquiaId != null) 'parroquia_id': item.parroquiaId,
       if (item.parroquiaNombre != null)
         'parroquia_nombre': item.parroquiaNombre,
+      if (item.sectorId != null) 'sector_id': item.sectorId,
+      if (item.sectorNombre != null) 'sector_nombre': item.sectorNombre,
       if (item.horaDeclaradaIso != null)
         'hora_declarada': item.horaDeclaradaIso,
       if (item.franjaHabitual != null)
@@ -388,15 +390,32 @@ class OfflineReportQueueStore {
       parroquiaId = rawParroquiaId;
     }
 
-    // Exclusividad estricta: exactamente una referencia agregada válida.
-    final hasH3 = h3Index != null;
-    final hasParroquia = parroquiaId != null;
-    if (hasH3 == hasParroquia) {
+    final rawSectorId = raw['sector_id'];
+    int? sectorId;
+    if (rawSectorId != null) {
+      if (rawSectorId is! int || rawSectorId <= 0) {
+        return null;
+      }
+      sectorId = rawSectorId;
+    }
+
+    // Exclusividad estricta 1-de-3: exactamente una referencia agregada válida.
+    // Registros schema_version = 1 de Spec 003 sin `sector_id` siguen siendo válidos.
+    final presentCount =
+        (h3Index != null ? 1 : 0) +
+        (parroquiaId != null ? 1 : 0) +
+        (sectorId != null ? 1 : 0);
+    if (presentCount != 1) {
       return null;
     }
 
     final rawParroquiaNombre = raw['parroquia_nombre'];
     if (rawParroquiaNombre != null && rawParroquiaNombre is! String) {
+      return null;
+    }
+
+    final rawSectorNombre = raw['sector_nombre'];
+    if (rawSectorNombre != null && rawSectorNombre is! String) {
       return null;
     }
 
@@ -462,6 +481,8 @@ class OfflineReportQueueStore {
       h3Index: h3Index,
       parroquiaId: parroquiaId,
       parroquiaNombre: rawParroquiaNombre as String?,
+      sectorId: sectorId,
+      sectorNombre: rawSectorNombre as String?,
       horaDeclaradaIso: horaDeclaradaIso,
       franjaHabitual: franjaHabitual,
       tiempoEstimadoHoras: tiempoEstimadoHoras,

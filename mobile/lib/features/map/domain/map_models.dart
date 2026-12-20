@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:bumpoelec_mobile/features/sectors/domain/sector_models.dart'
+    show SearchResultLevel;
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 /// Niveles de agregación del mapa eléctrico alineados con `openapi.yaml`.
@@ -1048,6 +1050,88 @@ final class InfrastructureSelection extends MapSelection {
     InfrastructureItem? secondaryInfrastructure,
   ) {
     return this;
+  }
+}
+
+/// Selección proveniente del buscador difuso o navegador jerárquico sin
+/// requerir `pcode` obligatorio ni exponer `h3_index` para reportes (`RF-06.1`,
+/// `RF-07.2`).
+@immutable
+final class SearchTerritorySelection extends MapSelection {
+  const SearchTerritorySelection({
+    required this.nivel,
+    required this.id,
+    required this.nombre,
+    this.tipoLugar,
+    this.esPoligono,
+    this.estadoId,
+    this.estadoNombre,
+    this.municipioId,
+    this.municipioNombre,
+    this.parroquiaId,
+    this.parroquiaNombre,
+    required this.estado,
+    required this.conteos,
+    required this.porcentajeAfectacion,
+    this.ultimaActualizacion,
+    this.focusPoint,
+    this.isOffline = false,
+    this.cachedSavedAt,
+    super.secondaryInfrastructure,
+  });
+
+  final SearchResultLevel nivel;
+  final int id;
+  final String nombre;
+  final String? tipoLugar;
+  final bool? esPoligono;
+  final int? estadoId;
+  final String? estadoNombre;
+  final int? municipioId;
+  final String? municipioNombre;
+  final int? parroquiaId;
+  final String? parroquiaNombre;
+  final CellStatus estado;
+  final AggregatedCounts conteos;
+  final double porcentajeAfectacion;
+  final DateTime? ultimaActualizacion;
+  final GeoPoint? focusPoint;
+  final bool isOffline;
+  final DateTime? cachedSavedAt;
+
+  /// Identificador de sector reportable cuando `nivel == sector && id > 0`.
+  int? get reportableSectorId =>
+      nivel == SearchResultLevel.sector && id > 0 ? id : null;
+
+  /// Identificador de parroquia reportable cuando `nivel == parroquia && id > 0`.
+  int? get reportableParroquiaId =>
+      nivel == SearchResultLevel.parroquia && id > 0 ? id : null;
+
+  @override
+  SearchTerritorySelection copyWithSecondaryInfrastructure(
+    InfrastructureItem? secondaryInfrastructure,
+  ) {
+    return SearchTerritorySelection(
+      nivel: nivel,
+      id: id,
+      nombre: nombre,
+      tipoLugar: tipoLugar,
+      esPoligono: esPoligono,
+      estadoId: estadoId,
+      estadoNombre: estadoNombre,
+      municipioId: municipioId,
+      municipioNombre: municipioNombre,
+      parroquiaId: parroquiaId,
+      parroquiaNombre: parroquiaNombre,
+      estado: estado,
+      conteos: conteos,
+      porcentajeAfectacion: porcentajeAfectacion,
+      ultimaActualizacion: ultimaActualizacion,
+      focusPoint: focusPoint,
+      isOffline: isOffline,
+      cachedSavedAt: cachedSavedAt,
+      secondaryInfrastructure: secondaryInfrastructure,
+    );
   }
 }
 
