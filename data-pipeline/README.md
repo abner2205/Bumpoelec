@@ -49,7 +49,34 @@ Para ejecutar pruebas de integración e ingesta local **sin descargas externas n
 
 ---
 
-## 4. Comando de Ingesta Reproducible
+## 4. Descarga Automatizada de Datasets Reales (`data-pipeline/raw/`)
+
+El script `data-pipeline/scripts/fetch_venezuela_datasets.mjs` (solo Node.js estándar, sin dependencias `npm`) descarga y normaliza automáticamente los 5 archivos GeoJSON reales de Venezuela en `data-pipeline/raw/` (ignorado por Git):
+
+1. **HDX/OCHA COD-AB Venezuela** (`estados.geojson`, `municipios.geojson`, `parroquias.geojson`).
+2. **OpenStreetMap / Overpass API** (`sectores_osm.geojson`: `suburb`, `neighbourhood`, `quarter`).
+3. **OpenInfraMap / Overpass API** (`infraestructura_electrica.geojson`: `power=substation`, `power=line`).
+
+```powershell
+node data-pipeline/scripts/fetch_venezuela_datasets.mjs
+```
+
+Flags opcionales:
+
+- `--output-dir <ruta>` (por defecto: `data-pipeline/raw`)
+- `--skip-hdx`: omitir descarga de límites administrativos HDX/OCHA
+- `--skip-osm`: omitir descarga de sectores OSM
+- `--skip-infra`: omitir descarga de infraestructura eléctrica OpenInfraMap
+
+Pruebas unitarias del script:
+
+```powershell
+node --test data-pipeline/scripts/fetch_venezuela_datasets.test.mjs
+```
+
+---
+
+## 5. Comando de Ingesta Reproducible
 
 Con PostgreSQL/PostGIS activo (`docker compose -f infra/docker-compose.yml up -d`) y las variables de entorno configuradas (`DATABASE_URL` y `DEVICE_HASH_SALT`, ver `infra/.env.example`):
 
@@ -65,7 +92,7 @@ cargo run --manifest-path backend/Cargo.toml --bin ingest_territories -- --input
 
 ---
 
-## 5. Exportación de Assets Móviles (`gzip` `<= 2,5 MiB`)
+## 6. Exportación de Assets Móviles (`gzip` `<= 2,5 MiB`)
 
 Tras ingerir los límites en PostgreSQL/PostGIS, regenerar los polígonos simplificados y comprimidos (`estados.geojson.gz`, `municipios.geojson.gz`, `parroquias.geojson.gz`) empaquetados en `mobile/assets/boundaries/`:
 
