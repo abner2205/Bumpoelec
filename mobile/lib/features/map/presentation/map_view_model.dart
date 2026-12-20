@@ -11,7 +11,8 @@ import 'package:bumpoelec_mobile/features/map/domain/map_models.dart';
 import 'package:bumpoelec_mobile/features/map/domain/touch_hit_resolver.dart';
 import 'package:bumpoelec_mobile/features/map/domain/venezuela_geo_validator.dart';
 import 'package:bumpoelec_mobile/features/map/domain/zoom_level_resolver.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, ValueListenable, ValueNotifier, immutable;
 
 /// Fábrica inyectable de temporizadores para pruebas deterministas sin `fake_async`.
 typedef TimerFactory = Timer Function(Duration duration, void Function() callback);
@@ -420,10 +421,14 @@ class MapViewModel extends ChangeNotifier {
   final TimerFactory _timerFactory;
 
   VenezuelaGeoValidator _venezuelaValidator;
+  List<AdminBoundaryFeature> _estadosBoundaries = const [];
   Future<AdminBoundariesLoadResult>? _estadosLoadFuture;
 
   MapUiState _state;
   MapUiState get state => _state;
+
+  /// Límites administrativos de Estados ya cargados en memoria, sin releer assets.
+  List<AdminBoundaryFeature> get estadosBoundaries => _estadosBoundaries;
 
   CameraViewportSnapshot _lastViewport = const CameraViewportSnapshot(
     zoom: venezuelaNationalZoom,
@@ -431,12 +436,34 @@ class MapViewModel extends ChangeNotifier {
     rawBounds: venezuelaNationalBounds,
   );
 
+  /// Última instantánea de cámara reportada por el mapa (p. ej., para centrar
+  /// inicialmente el pin manual).
+  CameraViewportSnapshot get lastViewport => _lastViewport;
+
+  final ValueNotifier<CameraViewportSnapshot> _viewportNotifier =
+      ValueNotifier<CameraViewportSnapshot>(
+        const CameraViewportSnapshot(
+          zoom: venezuelaNationalZoom,
+          center: venezuelaNationalCenter,
+          rawBounds: venezuelaNationalBounds,
+        ),
+      );
+
+  /// Notificador de cambios del *viewport* al detenerse la cámara sin provocar
+  /// reconstrucciones completas de [MapViewModel].
+  ValueListenable<CameraViewportSnapshot> get viewportListenable =>
+      _viewportNotifier;
+
   MapLevel _activeEffectiveLevel = MapLevel.estado;
   String? _lastRenderedCacheKey;
 
   Timer? _debounceTimer;
   Timer? _basemapTimeoutTimer;
   DateTime? _lastManualRefreshAt;
+
+  bool _isPostReportRefreshing = false;
+  bool _pendingPostReportRefresh = false;
+  Future<void>? _activePostReportRefreshFuture;
 
   int _cameraCommandCounter = 0;
   int _mapRequestToken = 0;
@@ -510,6 +537,7 @@ class MapViewModel extends ChangeNotifier {
   void onCameraIdle(CameraViewportSnapshot viewport) {
     if (_disposed) return;
     _lastViewport = viewport;
+    _viewportNotifier.value = viewport;
 
     _debounceTimer?.cancel();
     _debounceTimer = _timerFactory(config.mapDebounceDuration, () {
@@ -609,6 +637,76 @@ class MapViewModel extends ChangeNotifier {
       if (!_disposed) {
         _updateState(_state.copyWith(isRefreshingManually: false));
       }
+    }
+  }
+
+  /// Refresco inmediato posterior a un reporte exitoso (`RF-08.9`).
+  ///
+  /// Omite el *throttling* de `2 s` de [manualRefresh] y aplica *coalescing*:
+  /// si llegan múltiples llamadas mientras un refresco ya está en curso, se
+  /// ejecuta exactamente 1 refresco adicional al finalizar en lugar de emitir
+  /// ráfagas concurrentes.
+  Future<void> refreshAfterReport() {
+    if (_disposed) {
+      return Future<void>.value();
+    }
+
+    if (_isPaused) {
+      _pendingPostReportRefresh = true;
+      return Future<void>.value();
+    }
+
+    if (_isPostReportRefreshing) {
+      _pendingPostReportRefresh = true;
+      return _activePostReportRefreshFuture ?? Future<void>.value();
+    }
+
+    _isPostReportRefreshing = true;
+    _pendingPostReportRefresh = false;
+
+    final future = _runPostReportRefreshLoop();
+    _activePostReportRefreshFuture = future;
+    return future;
+  }
+
+  Future<void> _runPostReportRefreshLoop() async {
+    try {
+      do {
+        _pendingPostReportRefresh = false;
+        _debounceTimer?.cancel();
+        _debounceTimer = null;
+
+        final resolved = _zoomResolver.resolveViewport(
+          zoom: _lastViewport.zoom,
+          previousLevel: _state.level,
+          visibleCorners: _lastViewport.visibleCorners,
+          rawBounds: _lastViewport.rawBounds,
+        );
+        _activeEffectiveLevel = resolved.effectiveLevel;
+        if (!_disposed) {
+          _updateState(
+            _state.copyWith(
+              level: resolved.effectiveLevel,
+              requestedLevel: resolved.requestedLevel,
+              wasDegraded: resolved.wasDegraded,
+              clearMapError: true,
+            ),
+          );
+        }
+
+        final futures = <Future<void>>[];
+        if (!resolved.shouldOmitQuery) {
+          futures.add(_fetchMapState(resolved));
+        }
+        if (_state.infrastructureEnabled) {
+          futures.add(_syncInfrastructureForViewport(_lastViewport, resolved));
+        }
+
+        await Future.wait<void>(futures);
+      } while (_pendingPostReportRefresh && !_disposed && !_isPaused);
+    } finally {
+      _isPostReportRefreshing = false;
+      _activePostReportRefreshFuture = null;
     }
   }
 
@@ -855,6 +953,13 @@ class MapViewModel extends ChangeNotifier {
         ? Duration(seconds: maxAgeSeconds)
         : baseThreshold;
 
+    final shouldForcePostReport = _pendingPostReportRefresh;
+    if (shouldForcePostReport) {
+      _pendingPostReportRefresh = false;
+      await refreshAfterReport();
+      return;
+    }
+
     final shouldRefresh =
         reference == null ||
         _clock().toUtc().difference(reference.toUtc()) > threshold;
@@ -892,6 +997,7 @@ class MapViewModel extends ChangeNotifier {
     _debounceTimer = null;
     _basemapTimeoutTimer?.cancel();
     _basemapTimeoutTimer = null;
+    _viewportNotifier.dispose();
     mapStateRepository.cancelPending();
     infrastructureRepository.cancelPending();
     super.dispose();
@@ -917,8 +1023,11 @@ class MapViewModel extends ChangeNotifier {
           );
         }
       } else {
+        _estadosBoundaries = List<AdminBoundaryFeature>.unmodifiable(
+          result.collection.features,
+        );
         _venezuelaValidator = VenezuelaGeoValidator(
-          stateBoundaries: result.collection.features,
+          stateBoundaries: _estadosBoundaries,
           coastMarginKm: config.venezuelaCoastMarginKm,
         );
         if (!_disposed &&
